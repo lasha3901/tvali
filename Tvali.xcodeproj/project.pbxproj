@@ -1,0 +1,549 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 110;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		ADBBB55C30AA9A5E00D0EC93 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = ADBBB54430AA9A5D00D0EC93 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ADBBB54B30AA9A5D00D0EC93;
+			remoteInfo = Tvali;
+		};
+		ADBBB56630AA9A5E00D0EC93 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = ADBBB54430AA9A5D00D0EC93 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ADBBB54B30AA9A5D00D0EC93;
+			remoteInfo = Tvali;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		ADBBB54C30AA9A5D00D0EC93 /* Tvali.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tvali.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ADBBB55B30AA9A5E00D0EC93 /* TvaliTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TvaliTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		ADBBB56530AA9A5E00D0EC93 /* TvaliUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TvaliUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		ADBBB54E30AA9A5D00D0EC93 /* Tvali */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tvali;
+			sourceTree = "<group>";
+		};
+		ADBBB55E30AA9A5E00D0EC93 /* TvaliTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TvaliTests;
+			sourceTree = "<group>";
+		};
+		ADBBB56830AA9A5E00D0EC93 /* TvaliUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TvaliUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		ADBBB54930AA9A5D00D0EC93 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+		ADBBB55830AA9A5E00D0EC93 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+		ADBBB56230AA9A5E00D0EC93 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		ADBBB54330AA9A5D00D0EC93 = {
+			isa = PBXGroup;
+			children = (
+				ADBBB54E30AA9A5D00D0EC93 /* Tvali */,
+				ADBBB55E30AA9A5E00D0EC93 /* TvaliTests */,
+				ADBBB56830AA9A5E00D0EC93 /* TvaliUITests */,
+				ADBBB54D30AA9A5D00D0EC93 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		ADBBB54D30AA9A5D00D0EC93 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				ADBBB54C30AA9A5D00D0EC93 /* Tvali.app */,
+				ADBBB55B30AA9A5E00D0EC93 /* TvaliTests.xctest */,
+				ADBBB56530AA9A5E00D0EC93 /* TvaliUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		ADBBB54B30AA9A5D00D0EC93 /* Tvali */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ADBBB56D30AA9A5E00D0EC93 /* Build configuration list for PBXNativeTarget "Tvali" */;
+			buildPhases = (
+				ADBBB54830AA9A5D00D0EC93 /* Sources */,
+				ADBBB54930AA9A5D00D0EC93 /* Frameworks */,
+				ADBBB54A30AA9A5D00D0EC93 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				ADBBB54E30AA9A5D00D0EC93 /* Tvali */,
+			);
+			name = Tvali;
+			productName = Tvali;
+			productReference = ADBBB54C30AA9A5D00D0EC93 /* Tvali.app */;
+			productType = "com.apple.product-type.application";
+		};
+		ADBBB55A30AA9A5E00D0EC93 /* TvaliTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ADBBB57030AA9A5E00D0EC93 /* Build configuration list for PBXNativeTarget "TvaliTests" */;
+			buildPhases = (
+				ADBBB55730AA9A5E00D0EC93 /* Sources */,
+				ADBBB55830AA9A5E00D0EC93 /* Frameworks */,
+				ADBBB55930AA9A5E00D0EC93 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				ADBBB55D30AA9A5E00D0EC93 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				ADBBB55E30AA9A5E00D0EC93 /* TvaliTests */,
+			);
+			name = TvaliTests;
+			productName = TvaliTests;
+			productReference = ADBBB55B30AA9A5E00D0EC93 /* TvaliTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		ADBBB56430AA9A5E00D0EC93 /* TvaliUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ADBBB57330AA9A5E00D0EC93 /* Build configuration list for PBXNativeTarget "TvaliUITests" */;
+			buildPhases = (
+				ADBBB56130AA9A5E00D0EC93 /* Sources */,
+				ADBBB56230AA9A5E00D0EC93 /* Frameworks */,
+				ADBBB56330AA9A5E00D0EC93 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				ADBBB56730AA9A5E00D0EC93 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				ADBBB56830AA9A5E00D0EC93 /* TvaliUITests */,
+			);
+			name = TvaliUITests;
+			productName = TvaliUITests;
+			productReference = ADBBB56530AA9A5E00D0EC93 /* TvaliUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		ADBBB54430AA9A5D00D0EC93 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2710;
+				LastUpgradeCheck = 2710;
+				TargetAttributes = {
+					ADBBB54B30AA9A5D00D0EC93 = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					ADBBB55A30AA9A5E00D0EC93 = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = ADBBB54B30AA9A5D00D0EC93;
+					};
+					ADBBB56430AA9A5E00D0EC93 = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = ADBBB54B30AA9A5D00D0EC93;
+					};
+				};
+			};
+			buildConfigurationList = ADBBB54730AA9A5D00D0EC93 /* Build configuration list for PBXProject "Tvali" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = ADBBB54330AA9A5D00D0EC93;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = ADBBB54D30AA9A5D00D0EC93 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				ADBBB54B30AA9A5D00D0EC93 /* Tvali */,
+				ADBBB55A30AA9A5E00D0EC93 /* TvaliTests */,
+				ADBBB56430AA9A5E00D0EC93 /* TvaliUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		ADBBB54A30AA9A5D00D0EC93 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		ADBBB55930AA9A5E00D0EC93 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		ADBBB56330AA9A5E00D0EC93 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		ADBBB54830AA9A5D00D0EC93 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		ADBBB55730AA9A5E00D0EC93 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		ADBBB56130AA9A5E00D0EC93 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		ADBBB55D30AA9A5E00D0EC93 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ADBBB54B30AA9A5D00D0EC93 /* Tvali */;
+			targetProxy = ADBBB55C30AA9A5E00D0EC93 /* PBXContainerItemProxy */;
+		};
+		ADBBB56730AA9A5E00D0EC93 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ADBBB54B30AA9A5D00D0EC93 /* Tvali */;
+			targetProxy = ADBBB56630AA9A5E00D0EC93 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		ADBBB56B30AA9A5E00D0EC93 /* Debug configuration for PBXProject "Tvali" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		ADBBB56C30AA9A5E00D0EC93 /* Release configuration for PBXProject "Tvali" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		ADBBB56E30AA9A5E00D0EC93 /* Debug configuration for PBXNativeTarget "Tvali" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = lashagogsadze.Tvali;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		ADBBB56F30AA9A5E00D0EC93 /* Release configuration for PBXNativeTarget "Tvali" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = lashagogsadze.Tvali;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		ADBBB57130AA9A5E00D0EC93 /* Debug configuration for PBXNativeTarget "TvaliTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = lashagogsadze.TvaliTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tvali.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tvali";
+			};
+			name = Debug;
+		};
+		ADBBB57230AA9A5E00D0EC93 /* Release configuration for PBXNativeTarget "TvaliTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = lashagogsadze.TvaliTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tvali.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tvali";
+			};
+			name = Release;
+		};
+		ADBBB57430AA9A5E00D0EC93 /* Debug configuration for PBXNativeTarget "TvaliUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = lashagogsadze.TvaliUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Tvali;
+			};
+			name = Debug;
+		};
+		ADBBB57530AA9A5E00D0EC93 /* Release configuration for PBXNativeTarget "TvaliUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9UG7UFC92N;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = lashagogsadze.TvaliUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Tvali;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		ADBBB54730AA9A5D00D0EC93 /* Build configuration list for PBXProject "Tvali" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ADBBB56B30AA9A5E00D0EC93 /* Debug configuration for PBXProject "Tvali" */,
+				ADBBB56C30AA9A5E00D0EC93 /* Release configuration for PBXProject "Tvali" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		ADBBB56D30AA9A5E00D0EC93 /* Build configuration list for PBXNativeTarget "Tvali" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ADBBB56E30AA9A5E00D0EC93 /* Debug configuration for PBXNativeTarget "Tvali" */,
+				ADBBB56F30AA9A5E00D0EC93 /* Release configuration for PBXNativeTarget "Tvali" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		ADBBB57030AA9A5E00D0EC93 /* Build configuration list for PBXNativeTarget "TvaliTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ADBBB57130AA9A5E00D0EC93 /* Debug configuration for PBXNativeTarget "TvaliTests" */,
+				ADBBB57230AA9A5E00D0EC93 /* Release configuration for PBXNativeTarget "TvaliTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		ADBBB57330AA9A5E00D0EC93 /* Build configuration list for PBXNativeTarget "TvaliUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ADBBB57430AA9A5E00D0EC93 /* Debug configuration for PBXNativeTarget "TvaliUITests" */,
+				ADBBB57530AA9A5E00D0EC93 /* Release configuration for PBXNativeTarget "TvaliUITests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = ADBBB54430AA9A5D00D0EC93 /* Project object */;
+	validationLevel = 1;
+}
