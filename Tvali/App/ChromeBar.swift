@@ -35,6 +35,9 @@ struct ChromeBar: View {
 
                 addressField
                     .padding(.leading, Tokens.Spacing.xs)
+
+                ExtractionBadge()
+                    .padding(.leading, Tokens.Spacing.xs)
             }
             .padding(.trailing, Tokens.Spacing.m)
             .frame(height: Tokens.Layout.chromeBarHeight)
@@ -108,6 +111,52 @@ struct ChromeBar: View {
 
     private func display(_ url: URL?) -> String {
         url?.absoluteString ?? ""
+    }
+}
+
+// MARK: - Extraction badge
+
+/// Quiet summary of the current PageModel ("document 0.85 · r2").
+/// Clicking it opens the Page Model panel.
+private struct ExtractionBadge: View {
+    @Environment(BrowserModel.self) private var browser
+
+    var body: some View {
+        if let model = browser.pageModel {
+            Button {
+                browser.toggleDebugPanel()
+            } label: {
+                HStack(spacing: Tokens.Spacing.xs) {
+                    Text(model.classification.kind.rawValue)
+                    Text(String(format: "%.2f", model.classification.confidence))
+                        .foregroundStyle(Tokens.Colors.textMuted)
+                    Text("r\(model.revision)")
+                        .foregroundStyle(Tokens.Colors.textMuted)
+                    if model.limits.truncated {
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundStyle(Tokens.Colors.danger)
+                    }
+                }
+                .font(Tokens.Typography.chromeSmall)
+                .foregroundStyle(Tokens.Colors.textSecondary)
+                .padding(.horizontal, Tokens.Spacing.s)
+                .frame(height: 24)
+                .background(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.small)
+                        .fill(browser.isDebugPanelVisible ? Tokens.Colors.surface3 : Tokens.Colors.surface2)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Page model: \(model.classification.kind.rawValue), confidence \(String(format: "%.2f", model.classification.confidence)), revision \(model.revision). Click to open the panel (⌘⇧D).")
+            .accessibilityLabel("Page model \(model.classification.kind.rawValue), revision \(model.revision)")
+        } else if let error = browser.extractionError {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 11))
+                .foregroundStyle(Tokens.Colors.danger)
+                .help(error)
+                .accessibilityLabel("Extraction error: \(error)")
+        }
     }
 }
 

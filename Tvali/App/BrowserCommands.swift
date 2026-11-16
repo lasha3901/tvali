@@ -44,5 +44,25 @@ struct BrowserCommands: Commands {
             }
             .keyboardShortcut("]", modifiers: .command)
         }
+
+        CommandMenu("Lens") {
+            Button("Toggle Page Model Panel") {
+                browser.toggleDebugPanel()
+            }
+            .keyboardShortcut("d", modifiers: [.command, .shift])
+
+            Button("Re-extract Page") {
+                browser.requestExtraction()
+            }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+
+            #if DEBUG
+            Divider()
+            Button("Run Probe Script") {
+                browser.runProbeScript()
+            }
+            .keyboardShortcut("p", modifiers: [.command, .shift])
+            #endif
+        }
     }
 }

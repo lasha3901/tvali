@@ -9,8 +9,11 @@
 
 import AppKit
 import Observation
+import OSLog
 import SwiftUI
 import WebKit
+
+private let log = Logger(subsystem: "dev.tvali", category: "extraction")
 
 /// A failed page load, shown natively instead of WebKit's blank page.
 struct LoadError: Equatable {
@@ -36,8 +39,25 @@ final class BrowserModel: NSObject {
     /// Incremented whenever something asks the address field to take focus (⌘L).
     private(set) var addressFocusRequest = 0
 
+    // MARK: Extraction state
+
+    /// Latest PageModel for the current page, or nil if none has arrived yet.
+    private(set) var pageModel: PageModel?
+    /// Raw JSON of `pageModel` (for the debug panel).
+    private(set) var pageModelData: Data?
+    /// Anything the sanitizer dropped from the latest model.
+    private(set) var extractionNotes: [String] = []
+    /// Last extractor / decoding error, if any.
+    private(set) var extractionError: String?
+    /// True while keyboard focus in the page is inside an editable element.
+    private(set) var isEditableFocused = false
+    /// Debug side panel visibility (⌘⇧D).
+    private(set) var isDebugPanelVisible = false
+
     /// The live page. Source of truth for everything the lenses show.
     let webView: WKWebView
+    /// Bridge to extractor.js running in its isolated content world.
+    let extractor = ExtractorBridge()
 
     /// Display title: page title, else host, else empty.
     var displayTitle: String {
@@ -52,8 +72,28 @@ final class BrowserModel: NSObject {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.websiteDataStore = .default()
 
+        var installError: String?
+        do {
+            try extractor.install(into: configuration)
+        } catch {
+            installError = error.localizedDescription
+        }
+
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
+
+        extractionError = installError
+        extractor.attach(to: webView)
+        extractor.onPageModel = { [weak self] model, data, notes in
+            self?.receive(model, data: data, notes: notes)
+        }
+        extractor.onEditableFocus = { [weak self] editable in
+            self?.isEditableFocused = editable
+        }
+        extractor.onError = { [weak self] message in
+            log.error("extractor error: \(message, privacy: .public)")
+            self?.extractionError = message
+        }
 
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -114,6 +154,90 @@ final class BrowserModel: NSObject {
     /// Moves keyboard focus back onto the page.
     func focusPage() {
         webView.window?.makeFirstResponder(webView)
+    }
+
+    func toggleDebugPanel() {
+        isDebugPanelVisible.toggle()
+    }
+
+    /// Asks the extractor to run again immediately.
+    func requestExtraction() {
+        Task { await extractor.requestExtraction() }
+    }
+
+    /// Scrolls the native view to an element from the PageModel.
+    @discardableResult
+    func scroll(to ref: NodeRef) async -> RefActionResult {
+        let result = await extractor.scroll(to: ref)
+        reportIfStale(result)
+        return result
+    }
+
+    /// Reveal & Focus: scroll to the element, focus it, let the user act there.
+    @discardableResult
+    func reveal(_ ref: NodeRef) async -> RefActionResult {
+        let result = await extractor.reveal(ref)
+        reportIfStale(result)
+        return result
+    }
+
+    private func reportIfStale(_ result: RefActionResult) {
+        switch result {
+        case .staleDocument: showStatus("That element belongs to a previous version of the page")
+        case .staleNode: showStatus("That element is no longer on the page")
+        case .failed(let reason): showStatus("Couldn't reach the element (\(reason))")
+        case .ok: break
+        }
+    }
+
+    #if DEBUG
+    /// Development aid (⌘⇧P): runs the JavaScript currently on the clipboard
+    /// inside the extractor world and writes the result to the log.
+    func runProbeScript() {
+        guard let code = NSPasteboard.general.string(forType: .string), !code.isEmpty else {
+            log.error("probe: clipboard has no text")
+            showStatus("Probe: clipboard is empty")
+            return
+        }
+        Task {
+            let result = await extractor.probe(code)
+            log.notice("probe result:\n\(result, privacy: .public)")
+            showStatus("Probe finished — see log")
+        }
+    }
+    #endif
+
+    // MARK: Extraction results
+
+    private func receive(_ model: PageModel, data: Data, notes: [String]) {
+        pageModel = model
+        pageModelData = data
+        extractionNotes = notes
+        extractionError = nil
+
+        let stats = model.stats
+        log.info("""
+            PageModel r\(model.revision) \(model.trigger ?? "?", privacy: .public) \
+            kind=\(model.classification.kind.rawValue, privacy: .public) \
+            conf=\(model.classification.confidence, format: .fixed(precision: 2)) \
+            root=\(stats?.rootTag ?? "?", privacy: .public) (\(stats?.rootReason ?? "?", privacy: .public)) \
+            blocks=\(stats?.blocks ?? 0) chars=\(stats?.textChars ?? 0) ms=\(stats?.durationMs ?? 0) \
+            H=\(stats?.headings ?? 0) code=\(stats?.code ?? 0) tables=\(stats?.tables ?? 0) portals=\(stats?.portals ?? 0) \
+            outline=\(model.outline.count) truncated=\(model.limits.truncated) \
+            signals=\(model.classification.signals.joined(separator: ","), privacy: .public) \
+            url=\(model.meta.url, privacy: .public) title=\(model.meta.title, privacy: .public)
+            """)
+        if !notes.isEmpty {
+            log.notice("sanitizer notes: \(notes.joined(separator: " | "), privacy: .public)")
+        }
+    }
+
+    private func clearExtraction() {
+        pageModel = nil
+        pageModelData = nil
+        extractionNotes = []
+        extractionError = nil
+        isEditableFocused = false
     }
 
     /// Shows a transient status chip; it clears itself after a few seconds.
@@ -225,6 +349,7 @@ extension BrowserModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loadError = nil
+        clearExtraction()
         refreshState()
     }
 

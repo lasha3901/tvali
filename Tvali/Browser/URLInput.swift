@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum URLInput {
+nonisolated enum URLInput {
 
     /// Schemes we are willing to load directly in the web view.
     static let loadableSchemes: Set<String> = ["http", "https", "about", "file"]

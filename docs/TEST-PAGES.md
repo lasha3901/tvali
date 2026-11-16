@@ -1,27 +1,34 @@
 # Test pages
 
 Smoke-test set for the Lens spike. Status columns are filled in as milestones land.
+"M2 extracts" = classification, root, outline and block counts looked right in the Page Model panel / log.
 
 | # | URL | Type | Expected classification | M1 loads | M2 extracts | M3 Reader | Notes |
 |---|---|---|---|---|---|---|---|
-| 1 | https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API | docs | document | ✓ | | | typed as bare domain path, loaded via https |
-| 2 | https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map | docs | document | | | | |
-| 3 | https://docs.swift.org/swift-book/documentation/the-swift-programming-language/closures/ | docs | document | | | | |
-| 4 | https://developer.apple.com/documentation/swiftui/view | docs (JS-heavy) | document | | | | stress test |
-| 5 | https://react.dev/learn/thinking-in-react | docs | document | | | | |
-| 6 | https://docs.python.org/3/library/pathlib.html | docs | document | | | | |
-| 7 | https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html | docs | document | | | | |
-| 8 | https://vitepress.dev/guide/getting-started | docs | document | | | | "tabs" widgets (npm / yarn / pnpm) |
-| 9 | https://github.com/apple/swift-argument-parser | README | document | | | | |
-| 10 | https://en.wikipedia.org/wiki/WebKit | wiki | document | | | | |
-| 11 | https://ka.wikipedia.org/wiki/თბილისი | wiki (Georgian) | document | | | | verify Georgian rendering |
-| 12 | https://stackoverflow.com/questions/111102/how-do-javascript-closures-work | Q&A | document / listing | | | | |
-| 13 | https://www.google.com/maps | negative control | application | | | | must stay native, no Reader offer |
+| 1 | https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API | docs | document | ✓ | ✓ 0.95, 11 headings, 3 tables, callout | | `<main>` is `display: contents` (see DECISIONS) |
+| 2 | https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map | docs | document | ✓ | ✓ 0.95, 19 headings, 17 code blocks | | |
+| 3 | https://docs.swift.org/swift-book/documentation/the-swift-programming-language/closures/ | docs | document | ✓ | ✓ 0.95, 13 headings, 31 code (swift) | | SPA: first model is empty, second (mutation) is full. Breadcrumb list is the first block |
+| 4 | https://developer.apple.com/documentation/swiftui/view | docs (JS-heavy) | document | ✓ | ✓ 0.95, 16 headings, 292 blocks | | topic lists come out as many small paragraphs |
+| 5 | https://react.dev/learn/thinking-in-react | docs | document | ✓ | ✓ 0.95, 9 headings, 9 code, 4 portals | | root = main > article |
+| 6 | https://docs.python.org/3/library/pathlib.html | docs | document | ✓ | ✓ 0.95, 22 headings, 83 code, 2 tables | | root is `div[role=main]` |
+| 7 | https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html | docs | document | ✓ | ✓ 0.95, 12 headings, 15 code | | |
+| 8 | https://vitepress.dev/guide/getting-started | docs | document | ✓ | ✓ 0.95, 10 headings, code langs sh/js/json | | 4 × `Tabs: npm (shown) · pnpm · yarn · bun` portals |
+| 9 | https://github.com/apple/swift-argument-parser | README | document | ✓ | ✓ 0.95, 13 headings, 2 tables | | root is the whole `main` (file list included); README not a separate article |
+| 10 | https://en.wikipedia.org/wiki/WebKit | wiki | document | ✓ | ✓ 0.95, 17 headings, JSON-LD Article | | |
+| 11 | https://ka.wikipedia.org/wiki/თბილისი | wiki (Georgian) | document | ✓ | ✓ 0.95, 39 headings, 29 figures, lang=ka | | Georgian headings extracted cleanly; `[რედაქტირება]` stripped |
+| 12 | https://stackoverflow.com/questions/111102/how-do-javascript-closures-work | Q&A | document / listing | ✓ | ✓ 0.95, 51 headings, 62 code, 748 blocks | | Cloudflare challenge first; root `#mainbar` |
+| 13 | https://www.google.com/maps | negative control | application | ✓ | ✓ application 0.95 (role, canvas) | | stays native |
 
 ## Extra M1 checks
 
-- Bare domain: `example.com` → https://example.com
-- `localhost:3000` → http://localhost:3000 (connection refused → native error card)
-- Search fallback: `swift closures` → DuckDuckGo results
-- External scheme: a `mailto:` link → confirmation alert, nothing opens without "Open"
-- Download: a direct `.zip` link → refused with status chip, page stays
+- Bare domain: `example.com` → https://example.com (unit-tested)
+- `localhost:3000` → http://localhost:3000 (unit-tested)
+- Search fallback: `swift closures` → DuckDuckGo results (unit-tested)
+- External scheme: a `mailto:` link → confirmation alert, nothing opens without "Open" (not yet exercised)
+- Download: a direct `.zip` link → refused with status chip, page stays (not yet exercised)
+
+## Known extraction gaps (to revisit in M3 with the Reader)
+
+- DocC breadcrumbs and "On this page" lists are inside `main` and appear as the first list block.
+- GitHub repo page: the file table and sidebar are part of the model; README is not isolated.
+- Wikipedia infobox tables are extracted as data tables (large).

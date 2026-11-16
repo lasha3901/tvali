@@ -14,25 +14,32 @@ struct BrowserWindow: View {
         VStack(spacing: 0) {
             ChromeBar()
 
-            ZStack {
-                WebView(webView: browser.webView)
+            HStack(spacing: 0) {
+                ZStack {
+                    WebView(webView: browser.webView)
 
-                if browser.url == nil && browser.loadError == nil {
-                    StartView()
+                    if browser.url == nil && browser.loadError == nil {
+                        StartView()
+                    }
+
+                    if let error = browser.loadError {
+                        LoadErrorView(error: error)
+                    }
                 }
+                .overlay(alignment: .bottomLeading) {
+                    if let message = browser.statusMessage {
+                        StatusChip(text: message)
+                            .padding(Tokens.Spacing.m)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.15), value: browser.statusMessage)
 
-                if let error = browser.loadError {
-                    LoadErrorView(error: error)
+                if browser.isDebugPanelVisible {
+                    Rectangle().fill(Tokens.Colors.border).frame(width: 1)
+                    PageModelDebugView()
                 }
             }
-            .overlay(alignment: .bottomLeading) {
-                if let message = browser.statusMessage {
-                    StatusChip(text: message)
-                        .padding(Tokens.Spacing.m)
-                        .transition(.opacity)
-                }
-            }
-            .animation(.easeOut(duration: 0.15), value: browser.statusMessage)
         }
         .background(Tokens.Colors.background)
         .navigationTitle(browser.displayTitle.isEmpty ? "Tvali" : browser.displayTitle)

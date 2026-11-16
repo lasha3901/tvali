@@ -2,18 +2,153 @@
 //  TvaliTests.swift
 //  TvaliTests
 //
-//  Created by Lasha Gogsadze on 11/15/26.
+//  PageModel decoding, sanitizing and URL input tests.
 //
 
+import Foundation
 import Testing
 @testable import Tvali
 
-struct TvaliTests {
+@Suite("PageModel decoding")
+struct PageModelDecodingTests {
 
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-        // Swift Testing Documentation
-        // https://developer.apple.com/documentation/testing
+    private func minimalModelJSON(body: String, links: String = "[]", images: String = "[]") -> Data {
+        let json = """
+        {
+          "schemaVersion": "0.1.0",
+          "extractor": { "name": "test", "version": "0" },
+          "revision": 1,
+          "documentKey": "doc",
+          "capturedAt": "2026-11-15T00:00:00Z",
+          "meta": { "url": "https://example.com/", "title": "Example", "dir": "ltr" },
+          "classification": { "kind": "document", "confidence": 0.9, "signals": [] },
+          "outline": [],
+          "body": \(body),
+          "resources": { "links": \(links), "images": \(images) },
+          "limits": { "truncated": false, "reasons": [] }
+        }
+        """
+        return Data(json.utf8)
     }
 
+    @Test("Known block types decode to their cases")
+    func decodesKnownBlocks() throws {
+        let body = """
+        [
+          { "type": "heading", "level": 2, "inlines": [{ "type": "text", "text": "Title" }], "anchor": "t", "ref": { "documentKey": "doc", "nodeKey": "n1" } },
+          { "type": "paragraph", "inlines": [{ "type": "text", "text": "Hello " }, { "type": "strong", "inlines": [{ "type": "text", "text": "world" }] }] },
+          { "type": "code", "text": "let x = 1", "lang": "swift", "ref": { "documentKey": "doc", "nodeKey": "n2" } },
+          { "type": "divider" },
+          { "type": "portal", "reason": "media", "label": "Video", "ref": { "documentKey": "doc", "nodeKey": "n3" } }
+        ]
+        """
+        let (model, notes) = try PageModelDecoder.decode(minimalModelJSON(body: body))
+        #expect(notes.isEmpty)
+        #expect(model.body.count == 5)
+        guard case .heading(let heading) = model.body[0] else { Issue.record("expected heading"); return }
+        #expect(heading.level == 2)
+        #expect(heading.inlines.plainText == "Title")
+        guard case .paragraph(let inlines) = model.body[1] else { Issue.record("expected paragraph"); return }
+        #expect(inlines.plainText == "Hello world")
+        guard case .code(let code) = model.body[2] else { Issue.record("expected code"); return }
+        #expect(code.lang == "swift")
+        guard case .divider = model.body[3] else { Issue.record("expected divider"); return }
+        guard case .portal(let portal) = model.body[4] else { Issue.record("expected portal"); return }
+        #expect(portal.reason == .media)
+    }
+
+    @Test("Unknown and malformed blocks become portals instead of failing")
+    func unknownBlocksBecomePortals() throws {
+        let body = """
+        [
+          { "type": "hologram", "beams": 3 },
+          { "type": "heading", "level": "two" },
+          { "type": "portal", "reason": "quantum", "label": "?", "ref": null }
+        ]
+        """
+        let (model, _) = try PageModelDecoder.decode(minimalModelJSON(body: body))
+        #expect(model.body.count == 3)
+        for block in model.body {
+            guard case .portal(let portal) = block else { Issue.record("expected portal, got \(block.typeName)"); return }
+            #expect(portal.reason == .unsupported)
+        }
+    }
+
+    @Test("Unknown enum values fall back safely")
+    func unknownEnumsFallBack() throws {
+        let json = """
+        {
+          "schemaVersion": "0.1.0",
+          "extractor": { "name": "test", "version": "0" },
+          "revision": 1, "documentKey": "doc", "capturedAt": "x",
+          "meta": { "url": "https://example.com/", "title": "", "dir": "sideways" },
+          "classification": { "kind": "poem", "confidence": 0.5, "signals": [] },
+          "outline": [],
+          "body": [ { "type": "callout", "variant": "sparkle", "blocks": [] } ],
+          "resources": { "links": [], "images": [] },
+          "limits": { "truncated": false, "reasons": [] }
+        }
+        """
+        let (model, _) = try PageModelDecoder.decode(Data(json.utf8))
+        #expect(model.meta.dir == .ltr)
+        #expect(model.classification.kind == .unknown)
+        guard case .callout(let callout) = model.body[0] else { Issue.record("expected callout"); return }
+        #expect(callout.variant == .note)
+    }
+
+    @Test("Sanitizer turns javascript: links into text and drops bad images")
+    func sanitizerFiltersURLs() throws {
+        let body = """
+        [
+          { "type": "paragraph", "inlines": [
+            { "type": "link", "text": "safe", "url": "https://example.com/a", "ref": { "documentKey": "doc", "nodeKey": "n1" }, "external": false },
+            { "type": "link", "text": "evil", "url": "javascript:alert(1)", "ref": { "documentKey": "doc", "nodeKey": "n2" }, "external": false }
+          ] },
+          { "type": "figure", "image": { "src": "file:///etc/passwd", "ref": { "documentKey": "doc", "nodeKey": "n3" }, "decorative": false }, "caption": null }
+        ]
+        """
+        let links = """
+        [ { "text": "x", "url": "ftp://example.com/x", "ref": { "documentKey": "doc", "nodeKey": "n4" }, "external": true, "inMain": true } ]
+        """
+        let (model, notes) = try PageModelDecoder.decode(minimalModelJSON(body: body, links: links))
+        #expect(notes.count == 3)
+        guard case .paragraph(let inlines) = model.body[0] else { Issue.record("expected paragraph"); return }
+        guard case .link = inlines[0] else { Issue.record("safe link should stay a link"); return }
+        guard case .text(let text) = inlines[1] else { Issue.record("javascript: link should become text"); return }
+        #expect(text == "evil")
+        guard case .portal = model.body[1] else { Issue.record("figure with bad URL should become a portal"); return }
+        #expect(model.resources.links.isEmpty)
+    }
+
+    @Test("Schema and size limits are enforced")
+    func limitsEnforced() {
+        let wrongSchema = minimalModelJSON(body: "[]").replacing(Data("0.1.0".utf8), with: Data("9.0.0".utf8))
+        #expect(throws: PageModelError.self) {
+            try PageModelDecoder.decode(wrongSchema)
+        }
+        let huge = Data(count: PageModelDecoder.maxMessageBytes + 1)
+        #expect(throws: PageModelError.self) {
+            try PageModelDecoder.decode(huge)
+        }
+    }
+}
+
+@Suite("URL input")
+struct URLInputTests {
+
+    @Test("Bare domains get https, localhost gets http")
+    func hosts() {
+        #expect(URLInput.resolve("example.com")?.absoluteString == "https://example.com")
+        #expect(URLInput.resolve("docs.python.org/3/library/pathlib.html")?.absoluteString == "https://docs.python.org/3/library/pathlib.html")
+        #expect(URLInput.resolve("localhost:3000")?.absoluteString == "http://localhost:3000")
+        #expect(URLInput.resolve("127.0.0.1/health")?.absoluteString == "http://127.0.0.1/health")
+    }
+
+    @Test("Full URLs pass through, other text becomes a search")
+    func passthroughAndSearch() {
+        #expect(URLInput.resolve("https://react.dev/learn")?.absoluteString == "https://react.dev/learn")
+        let search = URLInput.resolve("swift closures")
+        #expect(search?.host() == "duckduckgo.com")
+        #expect(URLInput.resolve("   ") == nil)
+    }
 }
