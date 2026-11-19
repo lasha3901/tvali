@@ -1,0 +1,236 @@
+//
+//  Theme.swift
+//  Tvali
+//
+//  Visual styles. Each theme is a complete set of colors plus a few
+//  "character" switches (fonts, corners, markers) so the styles differ in
+//  more than hue. Tokens read the current theme; SwiftUI's Observation picks
+//  up a change and re-renders without rebuilding views.
+//
+
+import Observation
+import SwiftUI
+
+nonisolated struct Theme: Identifiable, Equatable, Sendable {
+
+    enum ID: String, CaseIterable, Sendable {
+        case modern, minimal, terminal, paper
+    }
+
+    let id: ID
+    let name: String
+    /// One line for menus / help.
+    let summary: String
+    let colorScheme: ColorScheme
+
+    // Colors
+    let background: Color
+    let surface1: Color
+    let surface2: Color
+    let surface3: Color
+    let textPrimary: Color
+    let textSecondary: Color
+    let textMuted: Color
+    let accent: Color
+    let danger: Color
+    let warning: Color
+    let tip: Color
+    let border: Color
+    let codeBackground: Color
+
+    // Character
+    /// Font design for prose in lenses (.default, .serif, .monospaced).
+    let proseDesign: Font.Design
+    /// Font design for chrome (address bar, labels).
+    let chromeDesign: Font.Design
+    let radiusSmall: CGFloat
+    let radiusMedium: CGFloat
+    /// Reader prose size and line spacing.
+    let proseSize: CGFloat
+    let lineSpacing: CGFloat
+    /// h1…h6 sizes.
+    let headingSizes: [CGFloat]
+    /// "## " before headings.
+    let headingMarkers: Bool
+    let bulletMarker: String
+    /// "[NOTE]" instead of "NOTE".
+    let bracketLabels: Bool
+    let linkUnderline: Bool
+    /// Soft phosphor glow on Reader text.
+    let glow: Bool
+}
+
+// MARK: - The themes
+
+nonisolated extension Theme {
+
+    static let all: [Theme] = [.modern, .minimal, .terminal, .paper]
+
+    static func with(_ id: ID) -> Theme {
+        all.first { $0.id == id } ?? .modern
+    }
+
+    /// Dark, calm, one blue accent. The original look.
+    static let modern = Theme(
+        id: .modern,
+        name: "Modern",
+        summary: "Dark, calm, one blue accent",
+        colorScheme: .dark,
+        background: Color(hex: 0x0E1013),
+        surface1: Color(hex: 0x15181C),
+        surface2: Color(hex: 0x1C2026),
+        surface3: Color(hex: 0x252A32),
+        textPrimary: Color(hex: 0xE6E8EB),
+        textSecondary: Color(hex: 0xA3A9B3),
+        textMuted: Color(hex: 0x7A8290),
+        accent: Color(hex: 0x7AA2F7),
+        danger: Color(hex: 0xF7768E),
+        warning: Color(hex: 0xE0AF68),
+        tip: Color(hex: 0x9ECE6A),
+        border: Color.white.opacity(0.08),
+        codeBackground: Color(hex: 0x12151A),
+        proseDesign: .default,
+        chromeDesign: .monospaced,
+        radiusSmall: 6,
+        radiusMedium: 10,
+        proseSize: 17,
+        lineSpacing: 6,
+        headingSizes: [30, 24, 20, 17.5, 16, 16],
+        headingMarkers: false,
+        bulletMarker: "•",
+        bracketLabels: false,
+        linkUnderline: false,
+        glow: false
+    )
+
+    /// Almost monochrome: no color, few lines, a book-like serif.
+    static let minimal = Theme(
+        id: .minimal,
+        name: "Minimal",
+        summary: "Monochrome, quiet, serif text",
+        colorScheme: .dark,
+        background: Color(hex: 0x111111),
+        surface1: Color(hex: 0x151515),
+        surface2: Color(hex: 0x1B1B1B),
+        surface3: Color(hex: 0x262626),
+        textPrimary: Color(hex: 0xEDEDED),
+        textSecondary: Color(hex: 0xB0B0B0),
+        textMuted: Color(hex: 0x858585),
+        accent: Color(hex: 0xF2F2F2),
+        danger: Color(hex: 0xD98880),
+        warning: Color(hex: 0xC8A86B),
+        tip: Color(hex: 0x9DB89A),
+        border: Color.white.opacity(0.06),
+        codeBackground: Color(hex: 0x171717),
+        proseDesign: .serif,
+        chromeDesign: .monospaced,
+        radiusSmall: 3,
+        radiusMedium: 4,
+        proseSize: 18,
+        lineSpacing: 8,
+        headingSizes: [32, 25, 20, 18, 17, 17],
+        headingMarkers: false,
+        bulletMarker: "–",
+        bracketLabels: false,
+        linkUnderline: true,
+        glow: false
+    )
+
+    /// Old phosphor terminal: green on black, everything monospaced,
+    /// square corners, markdown-style markers, a soft glow.
+    static let terminal = Theme(
+        id: .terminal,
+        name: "Terminal",
+        summary: "Green phosphor, monospaced, square",
+        colorScheme: .dark,
+        background: Color(hex: 0x050805),
+        surface1: Color(hex: 0x0A110B),
+        surface2: Color(hex: 0x0F1A11),
+        surface3: Color(hex: 0x163019),
+        textPrimary: Color(hex: 0xB8F5C4),
+        textSecondary: Color(hex: 0x7FD592),
+        textMuted: Color(hex: 0x4E9A5E),
+        accent: Color(hex: 0xE4FFE9),
+        danger: Color(hex: 0xFF6B5E),
+        warning: Color(hex: 0xFFC145),
+        tip: Color(hex: 0x6CFFB0),
+        border: Color(hex: 0x33FF66).opacity(0.22),
+        codeBackground: Color(hex: 0x081009),
+        proseDesign: .monospaced,
+        chromeDesign: .monospaced,
+        radiusSmall: 0,
+        radiusMedium: 0,
+        proseSize: 15,
+        lineSpacing: 5,
+        headingSizes: [20, 18, 16, 15, 15, 15],
+        headingMarkers: true,
+        bulletMarker: "*",
+        bracketLabels: true,
+        linkUnderline: true,
+        glow: true
+    )
+
+    /// Light, warm paper with a rust accent and serif text.
+    static let paper = Theme(
+        id: .paper,
+        name: "Paper",
+        summary: "Light, warm paper, serif text",
+        colorScheme: .light,
+        background: Color(hex: 0xF7F4EC),
+        surface1: Color(hex: 0xEFEBE0),
+        surface2: Color(hex: 0xE7E2D4),
+        surface3: Color(hex: 0xDCD5C3),
+        textPrimary: Color(hex: 0x2B2722),
+        textSecondary: Color(hex: 0x534C43),
+        textMuted: Color(hex: 0x6F675B),
+        accent: Color(hex: 0x9C3D1E),
+        danger: Color(hex: 0xB3261E),
+        warning: Color(hex: 0x9A6700),
+        tip: Color(hex: 0x3B7A3B),
+        border: Color.black.opacity(0.10),
+        codeBackground: Color(hex: 0xEFEADD),
+        proseDesign: .serif,
+        chromeDesign: .monospaced,
+        radiusSmall: 4,
+        radiusMedium: 6,
+        proseSize: 18,
+        lineSpacing: 7,
+        headingSizes: [31, 24, 20, 18, 17, 17],
+        headingMarkers: false,
+        bulletMarker: "•",
+        bracketLabels: false,
+        linkUnderline: false,
+        glow: false
+    )
+}
+
+// MARK: - Store
+
+/// The current theme, persisted in UserDefaults. Read from any isolation
+/// (Tokens are nonisolated); written only from the main thread.
+@Observable
+nonisolated final class ThemeStore: @unchecked Sendable {
+
+    static let shared = ThemeStore()
+
+    private static let defaultsKey = "theme"
+
+    private(set) var theme: Theme
+
+    private init() {
+        let stored = UserDefaults.standard.string(forKey: Self.defaultsKey).flatMap(Theme.ID.init(rawValue:))
+        theme = Theme.with(stored ?? .modern)
+    }
+
+    func select(_ id: Theme.ID) {
+        guard id != theme.id else { return }
+        theme = Theme.with(id)
+        UserDefaults.standard.set(id.rawValue, forKey: Self.defaultsKey)
+    }
+
+    func selectNext() {
+        let ids = Theme.ID.allCases
+        let index = ids.firstIndex(of: theme.id) ?? 0
+        select(ids[(index + 1) % ids.count])
+    }
+}

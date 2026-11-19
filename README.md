@@ -64,6 +64,19 @@ Menu shortcuts:
 
 Menu shortcuts always win. Single-letter keys go to the page whenever a text field, textarea or contenteditable element on the page has focus. The keys are matched by physical position, so they also work with a Georgian keyboard layout. Change the key map in `Tvali/App/KeyRouter.swift`.
 
+## Styles
+
+Pick a visual style in **View › Style**, press **⌃⌘1–4**, cycle with **⌃⌘T**, or use the palette button in the toolbar:
+
+| Style | Character |
+|---|---|
+| **Modern** | dark, calm, one blue accent (default) |
+| **Minimal** | monochrome, serif text, underlined links, very few lines |
+| **Terminal** | green phosphor on black, everything monospaced, square corners, `##` headings, `[NOTE]` labels, soft glow |
+| **Paper** | light, warm paper, serif text, rust accent |
+
+The choice is remembered. Code is monospaced in every style, and all styles meet WCAG AA contrast.
+
 ## Observation log
 
 The app keeps a **local-only** log of page visits to support evaluating the spike. Nothing is sent anywhere.

@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import WebKit
 
 struct BrowserWindow: View {
     @Environment(BrowserModel.self) private var browser
@@ -78,6 +79,9 @@ struct BrowserWindow: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: browser.isOutlineVisible)
+        .onChange(of: Tokens.theme.id, initial: true) {
+            browser.webView.underPageBackgroundColor = NSColor(Tokens.Colors.background)
+        }
         .background(Tokens.Colors.background)
         .navigationTitle(browser.displayTitle.isEmpty ? "Tvali" : browser.displayTitle)
     }

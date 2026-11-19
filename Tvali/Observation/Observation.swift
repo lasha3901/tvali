@@ -49,6 +49,8 @@ nonisolated struct ObservationEntry: Codable, Equatable, Identifiable, Sendable 
     var note: String
     /// True once the user picked the page type; later guesses no longer overwrite it.
     var pageTypeEdited: Bool
+    /// Visual style when the visit started (JSONL only; the CSV keeps the sheet's columns).
+    var theme: String?
 
     init(
         id: UUID = UUID(),
@@ -60,7 +62,8 @@ nonisolated struct ObservationEntry: Codable, Equatable, Identifiable, Sendable 
         returnReason: ReturnReason? = nil,
         lensFailed: Bool = false,
         note: String = "",
-        pageTypeEdited: Bool = false
+        pageTypeEdited: Bool = false,
+        theme: String? = nil
     ) {
         self.id = id
         self.date = date
@@ -72,10 +75,11 @@ nonisolated struct ObservationEntry: Codable, Equatable, Identifiable, Sendable 
         self.lensFailed = lensFailed
         self.note = note
         self.pageTypeEdited = pageTypeEdited
+        self.theme = theme
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, date, url, pageType, openedLens, returnedToNative, returnReason, lensFailed, note, pageTypeEdited
+        case id, date, url, pageType, openedLens, returnedToNative, returnReason, lensFailed, note, pageTypeEdited, theme
     }
 
     /// Tolerant decoding: fields added later default instead of failing old lines.
@@ -91,6 +95,7 @@ nonisolated struct ObservationEntry: Codable, Equatable, Identifiable, Sendable 
         lensFailed = try c.decodeIfPresent(Bool.self, forKey: .lensFailed) ?? false
         note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
         pageTypeEdited = try c.decodeIfPresent(Bool.self, forKey: .pageTypeEdited) ?? false
+        theme = try c.decodeIfPresent(String.self, forKey: .theme)
     }
 }
 

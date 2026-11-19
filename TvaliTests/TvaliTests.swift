@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
 @testable import Tvali
 
@@ -175,9 +176,9 @@ struct ReaderTests {
 struct OutlineTests {
 
     /// A (B (C), D), E
-    private var sections: [Section] {
-        func s(_ key: String, _ level: Int, _ children: [Section] = []) -> Section {
-            Section(heading: [.text(key)], level: level, anchor: nil, ref: NodeRef(documentKey: "d", nodeKey: key), children: children)
+    private var sections: [Tvali.Section] {
+        func s(_ key: String, _ level: Int, _ children: [Tvali.Section] = []) -> Tvali.Section {
+            Tvali.Section(heading: [.text(key)], level: level, anchor: nil, ref: NodeRef(documentKey: "d", nodeKey: key), children: children)
         }
         return [s("A", 1, [s("B", 2, [s("C", 3)]), s("D", 2)]), s("E", 1)]
     }
@@ -292,6 +293,36 @@ struct ObservationTests {
     }
 }
 
+@Suite("Styles")
+struct ThemeTests {
+
+    /// WCAG relative luminance from linear sRGB components.
+    private func luminance(_ color: Color) -> Double {
+        let resolved = color.resolve(in: EnvironmentValues())
+        return 0.2126 * Double(resolved.linearRed) + 0.7152 * Double(resolved.linearGreen) + 0.0722 * Double(resolved.linearBlue)
+    }
+
+    private func contrast(_ a: Color, _ b: Color) -> Double {
+        let (l1, l2) = (luminance(a), luminance(b))
+        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+    }
+
+    @Test("Every style is reachable by id and has six heading sizes", arguments: Theme.ID.allCases)
+    func catalogue(id: Theme.ID) {
+        let theme = Theme.with(id)
+        #expect(theme.id == id)
+        #expect(theme.headingSizes.count == 6)
+    }
+
+    @Test("Text colors meet WCAG AA (4.5:1) on background and panels", arguments: Theme.all)
+    func contrastAA(theme: Theme) {
+        for text in [theme.textPrimary, theme.textSecondary, theme.textMuted, theme.accent] {
+            #expect(contrast(text, theme.background) >= 4.5, "\(theme.name) on background")
+            #expect(contrast(text, theme.surface1) >= 4.5, "\(theme.name) on surface1")
+        }
+    }
+}
+
 @Suite("URL input")
 struct URLInputTests {
 
@@ -310,4 +341,8 @@ struct URLInputTests {
         #expect(search?.host() == "duckduckgo.com")
         #expect(URLInput.resolve("   ") == nil)
     }
+}
+
+extension Theme: @retroactive CustomTestStringConvertible {
+    public var testDescription: String { name }
 }

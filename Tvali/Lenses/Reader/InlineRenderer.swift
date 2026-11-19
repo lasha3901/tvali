@@ -15,9 +15,10 @@ nonisolated struct InlineStyle: Sendable {
     var mono = false
     var color: Color = Tokens.Colors.textPrimary
 
-    static let prose = InlineStyle()
-    static let small = InlineStyle(size: Tokens.Reader.smallSize, color: Tokens.Colors.textSecondary)
-    static let caption = InlineStyle(size: Tokens.Reader.smallSize, italic: true, color: Tokens.Colors.textMuted)
+    // Computed, not stored: sizes and colors follow the active theme.
+    static var prose: InlineStyle { InlineStyle() }
+    static var small: InlineStyle { InlineStyle(size: Tokens.Reader.smallSize, color: Tokens.Colors.textSecondary) }
+    static var caption: InlineStyle { InlineStyle(size: Tokens.Reader.smallSize, italic: true, color: Tokens.Colors.textMuted) }
 
     static func heading(level: Int) -> InlineStyle {
         InlineStyle(size: Tokens.Reader.headingSize(level: level), weight: level <= 2 ? .semibold : .medium)
@@ -62,6 +63,9 @@ nonisolated enum InlineRenderer {
             case .link(let link):
                 var piece = run(link.text, style: style)
                 piece.foregroundColor = Tokens.Colors.accent
+                if Tokens.theme.linkUnderline {
+                    piece.underlineStyle = .single
+                }
                 if let url = URL(string: link.url) {
                     piece.link = url
                 }
@@ -72,9 +76,11 @@ nonisolated enum InlineRenderer {
 
     private static func run(_ text: String, style: InlineStyle) -> AttributedString {
         var piece = AttributedString(text)
+        // Inline code shrinks a little next to proportional text, not next to mono text.
+        let codeScale: CGFloat = Tokens.theme.proseDesign == .monospaced ? 1 : 0.86
         var font: Font = style.mono
-            ? .system(size: style.size * 0.86, weight: style.weight, design: .monospaced)
-            : .system(size: style.size, weight: style.weight)
+            ? Tokens.Typography.code(style.size * codeScale, weight: style.weight)
+            : Tokens.Typography.prose(style.size, weight: style.weight)
         if style.italic { font = font.italic() }
         piece.font = font
         piece.foregroundColor = style.color

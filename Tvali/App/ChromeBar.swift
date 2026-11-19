@@ -39,6 +39,8 @@ struct ChromeBar: View {
                 ExtractionBadge()
                     .padding(.leading, Tokens.Spacing.xs)
 
+                ThemeMenuButton()
+
                 ChromeIconButton(
                     systemImage: "doc.plaintext",
                     label: browser.viewMode == .reader ? "Show live page (⌘⇧R)" : "Open Reader (⌘⇧R)",
@@ -235,11 +237,11 @@ struct KeyCap: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: min(4, Tokens.Radius.small))
                     .fill(Tokens.Colors.surface2)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 4)
+                RoundedRectangle(cornerRadius: min(4, Tokens.Radius.small))
                     .strokeBorder(Tokens.Colors.border, lineWidth: 1)
             )
     }

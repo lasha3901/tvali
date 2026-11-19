@@ -3,7 +3,7 @@
 //  Tvali
 //
 //  Design tokens: the single place where colors, spacing, radii and
-//  typography for the (dark-only) theme are defined.
+//  typography are defined. Values come from the active Theme.
 //
 
 import SwiftUI
@@ -11,30 +11,36 @@ import SwiftUI
 /// Pure constants, usable from any isolation.
 nonisolated enum Tokens {
 
+    /// The active theme (see Theme.swift). Reading it inside a view's body
+    /// subscribes that view to theme changes.
+    static var theme: Theme { ThemeStore.shared.theme }
+
     // MARK: Colors
 
     enum Colors {
         /// Window / page background.
-        static let background = Color(hex: 0x0E1013)
+        static var background: Color { theme.background }
         /// Chrome bar, panels.
-        static let surface1 = Color(hex: 0x15181C)
+        static var surface1: Color { theme.surface1 }
         /// Inputs, cards.
-        static let surface2 = Color(hex: 0x1C2026)
+        static var surface2: Color { theme.surface2 }
         /// Hover / selected states.
-        static let surface3 = Color(hex: 0x252A32)
+        static var surface3: Color { theme.surface3 }
 
-        static let textPrimary = Color(hex: 0xE6E8EB)
-        static let textSecondary = Color(hex: 0xA3A9B3)
-        static let textMuted = Color(hex: 0x7A8290)
+        static var textPrimary: Color { theme.textPrimary }
+        static var textSecondary: Color { theme.textSecondary }
+        static var textMuted: Color { theme.textMuted }
 
         /// One accent for links, focus and progress.
-        static let accent = Color(hex: 0x7AA2F7)
-        static let danger = Color(hex: 0xF7768E)
+        static var accent: Color { theme.accent }
+        static var danger: Color { theme.danger }
+        static var warning: Color { theme.warning }
+        static var tip: Color { theme.tip }
 
         /// Hairline separators and input borders.
-        static let border = Color.white.opacity(0.08)
-        static let focusRing = accent.opacity(0.85)
-        static let codeBackground = Color(hex: 0x12151A)
+        static var border: Color { theme.border }
+        static var focusRing: Color { theme.accent.opacity(0.85) }
+        static var codeBackground: Color { theme.codeBackground }
     }
 
     // MARK: Spacing (points)
@@ -51,8 +57,8 @@ nonisolated enum Tokens {
     // MARK: Radius
 
     enum Radius {
-        static let small: CGFloat = 6
-        static let medium: CGFloat = 10
+        static var small: CGFloat { theme.radiusSmall }
+        static var medium: CGFloat { theme.radiusMedium }
     }
 
     // MARK: Typography
@@ -60,15 +66,20 @@ nonisolated enum Tokens {
     enum Typography {
         /// Monospace is used for chrome (address field, status) and code.
         static func mono(_ size: CGFloat = 12, weight: Font.Weight = .regular) -> Font {
-            .system(size: size, weight: weight, design: .monospaced)
+            .system(size: size, weight: weight, design: theme.chromeDesign)
         }
 
-        static let chrome = mono(12)
-        static let chromeSmall = mono(11)
+        static var chrome: Font { mono(12) }
+        static var chromeSmall: Font { mono(11) }
 
-        /// Proportional font for prose in lenses.
+        /// Prose font for lenses; the design (sans, serif, mono) comes from the theme.
         static func prose(_ size: CGFloat = 17, weight: Font.Weight = .regular) -> Font {
-            .system(size: size, weight: weight)
+            .system(size: size, weight: weight, design: theme.proseDesign)
+        }
+
+        /// Code is always monospaced, whatever the theme.
+        static func code(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+            .system(size: size, weight: weight, design: .monospaced)
         }
     }
 
@@ -77,19 +88,14 @@ nonisolated enum Tokens {
     enum Reader {
         /// Reading column width (~70 characters at the prose size).
         static let columnWidth: CGFloat = 720
-        static let proseSize: CGFloat = 17
-        static let proseLineSpacing: CGFloat = 6
+        static var proseSize: CGFloat { theme.proseSize }
+        static var proseLineSpacing: CGFloat { theme.lineSpacing }
         static let codeSize: CGFloat = 13.5
-        static let smallSize: CGFloat = 14
+        static var smallSize: CGFloat { theme.proseSize - 3 }
 
         static func headingSize(level: Int) -> CGFloat {
-            switch level {
-            case 1: 30
-            case 2: 24
-            case 3: 20
-            case 4: 17.5
-            default: 16
-            }
+            let sizes = theme.headingSizes
+            return sizes[min(max(level, 1), sizes.count) - 1]
         }
 
         static func headingTopPadding(level: Int) -> CGFloat {

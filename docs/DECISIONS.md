@@ -88,3 +88,16 @@ One line each: decision — reason — date.
 - Page type guess: URL rules first (wiki, Q&A sites, GitHub/GitLab repo roots → README, changelog/release/RFC/spec paths, blog hosts/paths, JSON-LD BlogPosting/NewsArticle), else `document` → "docs / რეფერენსი", else "სხვა" — 2026-11-18
 - CSV: exact column order of the tracking sheet, values in Georgian, `TRUE`/`FALSE`, date as `YYYY-MM-DD` (local time), RFC 4180 quoting, CRLF line ends, UTF-8 **with BOM** so Excel/Numbers detect Georgian correctly (Google Sheets ignores the BOM) — 2026-11-18
 - Export uses `NSSavePanel`; the sandbox setting `ENABLE_USER_SELECTED_FILES` was raised from `readonly` to `readwrite` for that — 2026-11-18
+
+## Visual styles (after M5)
+
+- **Brief change, by Lasha (2026-11-18):** the app gets selectable visual styles instead of "one dark theme". This consciously reopens §9 ("terminal spirit, not costume") and the out-of-scope "light theme": the Terminal style *is* the costume, by choice, and Paper is light. Logged so the change is visible, not silent — 2026-11-18
+- Four styles, each with its own character rather than just a palette: **Modern** (original), **Minimal** (monochrome, serif prose, underlined links, few lines), **Terminal** (green phosphor, everything monospaced, square corners, `##` heading markers, `[NOTE]` labels, `*` bullets, soft glow), **Paper** (light, warm, serif, rust accent) — 2026-11-18
+- Implementation: `Theme` value type + `ThemeStore` (@Observable, persisted in UserDefaults). `Tokens` became computed and read the current theme; because Observation tracks reads during `body`, a style change re-renders in place — no view rebuild, so Reader scroll position, Outline state and the web view survive — 2026-11-18
+- Code blocks and inline code stay monospaced in every style; chrome (address bar, labels) stays monospaced too. Only prose changes design — 2026-11-18
+- Window color scheme follows the style (`preferredColorScheme`), so pages that honour `prefers-color-scheme` switch with Paper; the web view's under-page background follows as well — 2026-11-18
+- Every style is unit-tested for WCAG AA (≥ 4.5:1) of primary / secondary / muted text and accent on background and panel surfaces — §9 accessibility — 2026-11-18
+- Glow (Terminal) is a single text-colored shadow on the Reader column, not a CRT effect (no scanlines, no flicker) — 2026-11-18
+- Table column widths now estimate glyph width from the style's font (mono ≈ 0.62 em, proportional ≈ 0.52 em); the fixed estimate broke words in monospaced cells — 2026-11-18
+- The style active when a visit starts is stored in the JSONL log (`theme`), not in the CSV (the sheet's columns are fixed). It lets the evaluation check whether Reader use differs by style — 2026-11-18
+- Georgian prose falls back to the system sans in the serif styles (macOS ships no Georgian serif); it stays legible, noted rather than fixed — 2026-11-18

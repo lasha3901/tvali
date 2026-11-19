@@ -78,8 +78,22 @@ struct HeadingView: View {
     let heading: HeadingBlock
     @Environment(\.readerHeadingTracker) private var tracker
 
+    /// "## " marker (Terminal theme) in muted color, then the heading text.
+    private var text: AttributedString {
+        let style = InlineStyle.heading(level: heading.level)
+        var result = AttributedString()
+        if Tokens.theme.headingMarkers {
+            var marker = AttributedString(String(repeating: "#", count: heading.level) + " ")
+            marker.font = Tokens.Typography.prose(style.size, weight: style.weight)
+            marker.foregroundColor = Tokens.Colors.textMuted
+            result.append(marker)
+        }
+        result.append(InlineRenderer.attributedString(heading.inlines, style: style))
+        return result
+    }
+
     var body: some View {
-        Text(InlineRenderer.attributedString(heading.inlines, style: .heading(level: heading.level)))
+        Text(text)
             .lineSpacing(2)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
@@ -123,7 +137,7 @@ struct ListBlockView: View {
             ForEach(Array(list.items.enumerated()), id: \.offset) { index, item in
                 HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.m) {
                     Text(marker(for: index))
-                        .font(Tokens.Typography.mono(13))
+                        .font(Tokens.Typography.code(13))
                         .foregroundStyle(Tokens.Colors.textMuted)
                         .frame(minWidth: 22, alignment: .trailing)
                         .accessibilityHidden(true)
@@ -138,7 +152,7 @@ struct ListBlockView: View {
         if list.ordered {
             return "\((list.start ?? 1) + index)."
         }
-        return "•"
+        return Tokens.theme.bulletMarker
     }
 }
 
@@ -182,7 +196,7 @@ struct CodeBlockView: View {
 
             ScrollView(.horizontal, showsIndicators: true) {
                 Text(code.text)
-                    .font(Tokens.Typography.mono(Tokens.Reader.codeSize))
+                    .font(Tokens.Typography.code(Tokens.Reader.codeSize))
                     .foregroundStyle(Tokens.Colors.textPrimary)
                     .lineSpacing(3)
                     .textSelection(.enabled)
@@ -220,7 +234,7 @@ struct QuoteView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Tokens.Spacing.l) {
-            RoundedRectangle(cornerRadius: 1.5)
+            RoundedRectangle(cornerRadius: min(1.5, Tokens.Radius.small))
                 .fill(Tokens.Colors.textMuted.opacity(0.6))
                 .frame(width: 3)
             BlockListView(blocks: blocks, spacing: Tokens.Spacing.m)
@@ -259,19 +273,20 @@ struct CalloutView: View {
     }
 
     private var label: String {
-        switch callout.variant {
+        let word = switch callout.variant {
         case .note: "NOTE"
         case .warning: "WARNING"
         case .tip: "TIP"
         case .danger: "DANGER"
         }
+        return Tokens.theme.bracketLabels ? "[\(word)]" : word
     }
 
     private var tint: Color {
         switch callout.variant {
         case .note: Tokens.Colors.accent
-        case .warning: Color(hex: 0xE0AF68)
-        case .tip: Color(hex: 0x9ECE6A)
+        case .warning: Tokens.Colors.warning
+        case .tip: Tokens.Colors.tip
         case .danger: Tokens.Colors.danger
         }
     }
@@ -334,9 +349,13 @@ struct TableBlockView: View {
             }
             while longest.count < column { longest.append(0) }
         }
+        // Average glyph width: monospaced fonts are ~0.6 em, proportional ~0.52 em;
+        // +12 % leaves room for bold header text.
+        let size = Tokens.Reader.smallSize
+        let glyph = size * (Tokens.theme.proseDesign == .monospaced ? 0.62 : 0.52) * 1.12
         return longest.map { chars in
-            let estimated = CGFloat(chars) * 7.2 + Tokens.Spacing.m * 2
-            return min(320, max(72, estimated))
+            let estimated = CGFloat(chars) * glyph + Tokens.Spacing.m * 2 + 4
+            return min(340, max(72, estimated))
         }
     }
 

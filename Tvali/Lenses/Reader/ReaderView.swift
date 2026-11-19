@@ -49,6 +49,9 @@ struct ReaderView: View {
                     BlockListView(blocks: model.body)
                     Color.clear.frame(height: Tokens.Spacing.xxl * 2)
                 }
+                // Terminal theme: soft phosphor glow around the text.
+                .shadow(color: Tokens.theme.glow ? Tokens.Colors.textPrimary.opacity(0.28) : .clear,
+                        radius: Tokens.theme.glow ? 3 : 0)
                 .frame(maxWidth: Tokens.Reader.columnWidth, alignment: .leading)
                 .padding(.horizontal, Tokens.Spacing.xxl)
                 .padding(.top, Tokens.Spacing.xl)

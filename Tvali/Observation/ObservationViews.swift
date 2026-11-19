@@ -30,7 +30,7 @@ struct ReturnReasonChip: View {
                     .padding(.horizontal, Tokens.Spacing.s)
                     .padding(.vertical, 3)
                     .background(
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: min(4, Tokens.Radius.small))
                             .fill(Tokens.Colors.surface3)
                     )
                     .contentShape(Rectangle())
