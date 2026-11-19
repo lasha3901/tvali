@@ -51,6 +51,11 @@ struct BrowserCommands: Commands {
             }
             .keyboardShortcut("r", modifiers: [.command, .shift])
 
+            Button("Toggle Outline") {
+                browser.toggleOutline()
+            }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
+
             Divider()
 
             Button("Toggle Page Model Panel") {
@@ -69,6 +74,11 @@ struct BrowserCommands: Commands {
                 browser.runProbeScript()
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
+
+            Button("Log Lens State") {
+                browser.logLensState()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .shift, .option])
 
             Button("Copy Page Model JSON") {
                 browser.copyPageModelJSON()

@@ -171,6 +171,69 @@ struct ReaderTests {
     }
 }
 
+@Suite("Outline")
+struct OutlineTests {
+
+    /// A (B (C), D), E
+    private var sections: [Section] {
+        func s(_ key: String, _ level: Int, _ children: [Section] = []) -> Section {
+            Section(heading: [.text(key)], level: level, anchor: nil, ref: NodeRef(documentKey: "d", nodeKey: key), children: children)
+        }
+        return [s("A", 1, [s("B", 2, [s("C", 3)]), s("D", 2)]), s("E", 1)]
+    }
+
+    @Test("Rows flatten the tree and hide collapsed children")
+    func rowsAndCollapse() {
+        var state = OutlineState()
+        #expect(state.rows(for: sections).map(\.title) == ["A", "B", "C", "D", "E"])
+        #expect(state.rows(for: sections).map(\.depth) == [0, 1, 2, 1, 0])
+        state.toggle("B")
+        #expect(state.rows(for: sections).map(\.title) == ["A", "B", "D", "E"])
+    }
+
+    @Test("j/k move within visible rows and clamp at the ends")
+    func moveSelection() {
+        var state = OutlineState()
+        state.move(1, in: sections, current: NodeRef(documentKey: "d", nodeKey: "C"))
+        #expect(state.selection == "D")
+        state.move(-10, in: sections, current: nil)
+        #expect(state.selection == "A")
+        state.move(10, in: sections, current: nil)
+        #expect(state.selection == "E")
+    }
+
+    @Test("h collapses, then goes to the parent; l expands, then goes to the first child")
+    func collapseExpand() {
+        var state = OutlineState()
+        state.select("B")
+        state.collapseOrParent(in: sections)
+        #expect(state.collapsed.contains("B"))
+        state.collapseOrParent(in: sections)
+        #expect(state.selection == "A")
+        state.select("B")
+        state.expandOrChild(in: sections)
+        #expect(!state.collapsed.contains("B"))
+        state.expandOrChild(in: sections)
+        #expect(state.selection == "C")
+    }
+
+    @Test("Revealing the current section expands its ancestors; a new document resets state")
+    func revealAndReset() {
+        var state = OutlineState()
+        state.sync(documentKey: "d")
+        state.toggle("A")
+        state.toggle("B")
+        state.reveal(NodeRef(documentKey: "d", nodeKey: "C"), in: sections)
+        #expect(state.selection == "C")
+        #expect(state.collapsed.isEmpty)
+        state.toggle("A")
+        state.sync(documentKey: "d")
+        #expect(state.collapsed == ["A"])
+        state.sync(documentKey: "other")
+        #expect(state.collapsed.isEmpty && state.selection == nil)
+    }
+}
+
 @Suite("URL input")
 struct URLInputTests {
 

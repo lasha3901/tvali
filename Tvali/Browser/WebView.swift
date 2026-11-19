@@ -15,6 +15,15 @@ import WebKit
 /// App-level shortcuts must win (brief §8), so the main menu gets the
 /// first look; only unclaimed key equivalents reach the page.
 final class TvaliWebView: WKWebView {
+    /// Called when the page takes keyboard focus (e.g. the user clicks into it).
+    var onBecomeFirstResponder: (() -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { onBecomeFirstResponder?() }
+        return accepted
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.contains(.command),
            let menu = NSApp.mainMenu,

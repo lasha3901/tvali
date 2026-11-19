@@ -67,7 +67,8 @@ struct ChromeBar: View {
         .onChange(of: browser.addressFocusRequest) {
             addressFocused = true
         }
-        .onChange(of: addressFocused) { _, focused in
+        .onChange(of: addressFocused, initial: true) { _, focused in
+            browser.isAddressFieldFocused = focused
             if !focused { text = display(browser.url) }
         }
     }

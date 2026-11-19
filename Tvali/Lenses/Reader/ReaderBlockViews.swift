@@ -76,6 +76,7 @@ struct ProseText: View {
 
 struct HeadingView: View {
     let heading: HeadingBlock
+    @Environment(\.readerHeadingTracker) private var tracker
 
     var body: some View {
         Text(InlineRenderer.attributedString(heading.inlines, style: .heading(level: heading.level)))
@@ -85,6 +86,11 @@ struct HeadingView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, Tokens.Reader.headingTopPadding(level: heading.level))
             .id(ReaderID.heading(heading.ref))
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.frame(in: .scrollView).minY
+            } action: { minY in
+                tracker?.update(heading.ref, minY: minY)
+            }
             .accessibilityAddTraits(.isHeader)
             .accessibilityHeading(accessibilityLevel)
     }

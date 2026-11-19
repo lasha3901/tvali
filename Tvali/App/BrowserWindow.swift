@@ -16,6 +16,12 @@ struct BrowserWindow: View {
             ChromeBar()
 
             HStack(spacing: 0) {
+                if browser.isOutlineVisible {
+                    OutlinePanel()
+                        .transition(reduceMotion ? .identity : .move(edge: .leading).combined(with: .opacity))
+                    Rectangle().fill(Tokens.Colors.border).frame(width: 1)
+                }
+
                 ZStack {
                     WebView(webView: browser.webView)
 
@@ -56,6 +62,7 @@ struct BrowserWindow: View {
                 }
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: browser.isOutlineVisible)
         .background(Tokens.Colors.background)
         .navigationTitle(browser.displayTitle.isEmpty ? "Tvali" : browser.displayTitle)
     }

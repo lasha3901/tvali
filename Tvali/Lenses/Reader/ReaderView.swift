@@ -11,8 +11,11 @@ import SwiftUI
 struct ReaderView: View {
     @Environment(BrowserModel.self) private var browser
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @FocusState private var focused: Bool
     @State private var recentlyUpdated = false
+    @State private var position = ScrollPosition()
+    @State private var metrics = ScrollMetrics()
+    @State private var handledScrollRequest = 0
+    @State private var headingTracker = ReaderHeadingTracker()
 
     var body: some View {
         Group {
@@ -25,15 +28,6 @@ struct ReaderView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.Colors.background)
         .tint(Tokens.Colors.accent)
-        .focusable()
-        .focusEffectDisabled()
-        .focused($focused)
-        .onExitCommand {
-            browser.leaveReader()
-        }
-        .onAppear {
-            focused = true
-        }
         .onChange(of: browser.pageModel?.revision) { old, new in
             guard old != nil, new != nil, old != new else { return }
             flashLiveIndicator()
@@ -60,11 +54,72 @@ struct ReaderView: View {
                 .padding(.top, Tokens.Spacing.xl)
                 .frame(maxWidth: .infinity)
             }
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: ScrollMetrics.self) { geometry in
+                ScrollMetrics(
+                    offset: geometry.contentOffset.y,
+                    viewport: geometry.containerSize.height,
+                    content: geometry.contentSize.height
+                )
+            } action: { _, new in
+                metrics = new
+            }
             .environment(\.openURL, OpenURLAction { url in
                 handle(url, in: model, proxy: proxy)
                 return .handled
             })
             .environment(\.layoutDirection, model.meta.dir == .rtl ? .rightToLeft : .leftToRight)
+            .environment(\.readerHeadingTracker, headingTracker)
+            .onAppear {
+                let browserModel = browser
+                headingTracker.onCurrentChange = { [weak browserModel] ref in
+                    browserModel?.setReaderCurrentSection(ref)
+                }
+                // A request made while entering the Reader (open at the current section).
+                if let request = browser.readerScrollRequest {
+                    Task { @MainActor in
+                        await Task.yield()
+                        apply(request, proxy: proxy)
+                    }
+                }
+            }
+            .onChange(of: browser.readerScrollRequest) { _, request in
+                if let request { apply(request, proxy: proxy) }
+            }
+        }
+    }
+
+    // MARK: Keyboard scrolling
+
+    private func apply(_ request: ReaderScrollRequest, proxy: ScrollViewProxy) {
+        guard request.id != handledScrollRequest else { return }
+        handledScrollRequest = request.id
+        let animate = request.animated && !reduceMotion
+        let line: CGFloat = 64
+        let half = max(80, metrics.viewport / 2)
+        let maxOffset = max(0, metrics.content - metrics.viewport)
+
+        func clamped(_ y: CGFloat) -> CGFloat { min(max(0, y), maxOffset) }
+
+        switch request.action {
+        case .line(let direction):
+            position.scrollTo(y: clamped(metrics.offset + line * CGFloat(direction)))
+        case .half(let direction):
+            withAnimation(animate ? .easeOut(duration: 0.18) : nil) {
+                position.scrollTo(y: clamped(metrics.offset + half * CGFloat(direction)))
+            }
+        case .top:
+            withAnimation(animate ? .easeOut(duration: 0.22) : nil) {
+                position.scrollTo(edge: .top)
+            }
+        case .bottom:
+            withAnimation(animate ? .easeOut(duration: 0.22) : nil) {
+                position.scrollTo(edge: .bottom)
+            }
+        case .heading(let ref):
+            withAnimation(animate ? .easeInOut(duration: 0.25) : nil) {
+                proxy.scrollTo(ReaderID.heading(ref), anchor: .top)
+            }
         }
     }
 
@@ -231,4 +286,41 @@ private struct TruncationBanner: View {
                 .strokeBorder(Tokens.Colors.danger.opacity(0.4), lineWidth: 1)
         )
     }
+}
+
+// MARK: - Scroll tracking
+
+nonisolated struct ScrollMetrics: Equatable, Sendable {
+    var offset: CGFloat = 0
+    var viewport: CGFloat = 0
+    var content: CGFloat = 0
+}
+
+/// Collects heading positions inside the Reader's scroll view and reports
+/// the current section: the last heading at or above the reading line.
+@MainActor
+final class ReaderHeadingTracker {
+    /// Distance from the top of the viewport that counts as "being read".
+    static let readingLine: CGFloat = 120
+
+    var onCurrentChange: ((NodeRef?) -> Void)?
+    private var positions: [String: (ref: NodeRef, minY: CGFloat)] = [:]
+    private var current: NodeRef?
+
+    func update(_ ref: NodeRef, minY: CGFloat) {
+        positions[ref.nodeKey] = (ref, minY)
+        var best: (ref: NodeRef, minY: CGFloat)?
+        for entry in positions.values where entry.minY <= Self.readingLine {
+            if best == nil || entry.minY > best!.minY { best = entry }
+        }
+        let next = best?.ref
+        if next != current {
+            current = next
+            onCurrentChange?(next)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var readerHeadingTracker: ReaderHeadingTracker? = nil
 }

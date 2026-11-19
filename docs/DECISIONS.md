@@ -43,3 +43,35 @@ One line each: decision — reason — date.
 - Reader previews use real PageModels captured from the test pages (`ReaderFixtures.swift`, DEBUG only, first 90 blocks each) — the agent verifies layout via rendered previews since it cannot see the running window — 2026-11-16
 - Extractor tuning from Reader review: ad placements / survey / feedback custom elements and sidebar `<aside>`s excluded; breadcrumb link lists and leading single-link paragraphs stripped; redundant "Note"/"Warning" first lines inside callouts dropped (and used to pick the variant); `[edit]` links excluded; callout detection matches whole class tokens only (`user-info` is not a callout); code language from single class tokens (`highlight-source-swift` → `swift`); text-length scoring ignores `<script>/<style>` payloads, which let GitHub's README `article` win — 2026-11-18
 - Syntax highlighting skipped for the spike (optional in §7.1) — 2026-11-16
+
+## M4 — Outline lens + keyboard map
+
+- Normal-mode keys go through one `NSEvent` local key-down monitor (`KeyRouter`) instead of per-view SwiftUI key handlers — one place decides between address field, editable page element, native, Reader and Outline, regardless of which AppKit/WebKit view is first responder — 2026-11-18
+- The key map is a single table (`KeyMap.bindings`, `KeyMap.specialKeys`) keyed by characters; two-letter entries are sequences (`gg`, 0.8 s window). The prefix key is swallowed so pages don't see half a command — brief §8 "easy to change" — 2026-11-18
+- **Non-Latin layouts**: when the typed character is not ASCII (Georgian layout gives "ჯ" on the J key), the router falls back to the US letter at that physical key position. Found while testing: with a Georgian input source, `j/k` would otherwise never match — 2026-11-18
+- Address-field typing is protected by an explicit focus flag mirrored from the SwiftUI `@FocusState`, not by sniffing `NSTextView` — SwiftUI's text field is not guaranteed to use a field editor — 2026-11-18
+- Editable-focus detection stays in the extractor world (`focusin`/`focusout`); in native view, keys pass to the page while an input/textarea/contenteditable has focus. In Reader and Outline the page's focus doesn't matter, and entering them resigns the web view's first-responder status so typing can't leak into a hidden page field — 2026-11-18
+- Native keyboard scrolling runs in the extractor world against the real scroll container (`document.scrollingElement`, or the nearest scrollable ancestor of the main root for sites that scroll an inner element). Line = 64 px (instant, repeats), half page / top / bottom smooth unless Reduce Motion — 2026-11-18
+- `scrollToRef` now does one absolute `scrollTo` on the scroll container (minus 16 px and any fixed/sticky top bar). The M2 version chained a smooth `scrollIntoView` with a smooth `scrollBy` and the second cancelled the first, so heading jumps silently did nothing — 2026-11-18
+- Outline state (`OutlineState`) is a pure value type: visible rows, collapse set, selection, j/k/h/l semantics (h collapses, then goes to parent; l expands, then goes to first child). Kept across revisions of the same document, reset on a new `documentKey` — 2026-11-18
+- Current section: native view reports the heading at the top of the viewport from the extractor (scroll listener, 120 ms throttle, only on change); the Reader computes it from heading frames in its scroll view (last heading above a 120 pt reading line). Entering the Reader opens at the current section; leaving it scrolls the page to the Reader's section if it changed — 2026-11-18
+- Outline focus model: `o`/⌘⇧O opens and focuses the panel, Return jumps and hands focus back to the content, Esc/Tab return focus without jumping, Tab from content focuses an open panel, clicking into the page unfocuses the panel. Focus is shown by an accent hairline and a focus ring on the selected row — 2026-11-18
+- Reader keyboard scrolling uses `ScrollPosition` (offsets, edges) with offsets read from `onScrollGeometryChange`; heading jumps keep `ScrollViewReader`, because headings are nested inside block containers and are not direct children of a scroll target layout — 2026-11-18
+- DEBUG aids: "Log Lens State" (⌥⌘⇧S) writes mode / focus / first responder / key context to the log; the visit helper pastes URLs instead of typing them (typing through System Events was mangled by the Georgian input source) — 2026-11-18
+
+### Keyboard map (as implemented)
+
+| Key | Native view | Reader | Outline (focused) |
+|---|---|---|---|
+| `j` / `k` | scroll line | scroll line | next / previous row |
+| `d` / `u` | half page | half page | ±8 rows |
+| `gg` / `G` | top / bottom | top / bottom | first / last row |
+| `r` | open Reader | back to native | toggle Reader |
+| `o` | toggle Outline | toggle Outline | close Outline |
+| `h` / `l` | (page) | — | collapse / expand |
+| `Return` | (page) | (page) | jump to section |
+| `Tab` | focus Outline if open | focus Outline if open | back to content |
+| `Esc` | (page) | back to native | back to content |
+| `⌘L`, `⌘R`, `⌘[`, `⌘]`, `⌘⇧R`, `⌘⇧O` | always (menu) | always | always |
+
+"(page)" = key passes through to the page. All single keys pass through while an editable page element or the address field has focus.

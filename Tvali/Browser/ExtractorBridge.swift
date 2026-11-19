@@ -28,6 +28,8 @@ final class ExtractorBridge: NSObject {
 
     var onPageModel: ((PageModel, Data, [String]) -> Void)?
     var onEditableFocus: ((Bool) -> Void)?
+    /// Heading at the top of the native viewport changed (nil = above the first heading).
+    var onCurrentHeading: ((NodeRef?) -> Void)?
     var onError: ((String) -> Void)?
 
     private weak var webView: WKWebView?
@@ -53,6 +55,14 @@ final class ExtractorBridge: NSObject {
     /// Asks the page to run extraction again right now.
     func requestExtraction() async {
         _ = try? await call("return window.__tvali ? window.__tvali.extractNow() : false;")
+    }
+
+    /// Keyboard scrolling of the live page. `action`: down, up, halfDown, halfUp, top, bottom.
+    func scrollPage(_ action: String) async {
+        _ = try? await call(
+            "return window.__tvali ? window.__tvali.scrollPage(action) : null;",
+            arguments: ["action": action]
+        )
     }
 
     func scroll(to ref: NodeRef) async -> RefActionResult {
@@ -132,6 +142,11 @@ final class ExtractorBridge: NSObject {
         let model: PageModel
     }
 
+    private struct HeadingMessage: Decodable {
+        let documentKey: String
+        let nodeKey: String?
+    }
+
     private struct EditableMessage: Decodable {
         let editable: Bool
     }
@@ -171,6 +186,10 @@ final class ExtractorBridge: NSObject {
                 onPageModel?(model, modelData, notes)
             } catch {
                 onError?(error.localizedDescription)
+            }
+        case "currentHeading":
+            if let payload = try? decoder.decode(HeadingMessage.self, from: data) {
+                onCurrentHeading?(payload.nodeKey.map { NodeRef(documentKey: payload.documentKey, nodeKey: $0) })
             }
         case "editableFocus":
             if let payload = try? decoder.decode(EditableMessage.self, from: data) {

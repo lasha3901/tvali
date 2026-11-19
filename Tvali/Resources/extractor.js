@@ -1417,14 +1417,34 @@
       if (resolved.error) return { ok: false, reason: resolved.error };
       var el = resolved.element;
       var smooth = !(options && options.instant) && !win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // One scroll to an absolute position. (scrollIntoView followed by a
+      // second smooth scrollBy cancels the first one.) The 16px gap keeps the
+      // target clear of the viewport edge; sticky headers add their height.
+      var container = scrollContainer();
+      var isDocument = container === doc.scrollingElement || container === doc.documentElement || container === doc.body;
+      var containerTop = isDocument ? 0 : container.getBoundingClientRect().top;
+      var offset = el.getBoundingClientRect().top - containerTop + container.scrollTop - 16 - stickyHeaderHeight();
       try {
-        el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
-        // Leave a little room above the target so sticky headers do not cover it.
-        win.scrollBy({ top: -16, behavior: smooth ? 'smooth' : 'auto' });
+        container.scrollTo({ top: Math.max(0, offset), behavior: smooth ? 'smooth' : 'auto' });
       } catch (e) {
         el.scrollIntoView();
       }
       return { ok: true };
+    }
+
+    /** Height of a fixed/sticky bar pinned to the top of the viewport (site headers). */
+    function stickyHeaderHeight() {
+      var probe = doc.elementFromPoint(Math.round(win.innerWidth / 2), 2);
+      var guard = 0;
+      while (probe && probe !== doc.body && probe !== doc.documentElement && guard++ < 8) {
+        var position = win.getComputedStyle(probe).position;
+        if (position === 'fixed' || position === 'sticky') {
+          var rect = probe.getBoundingClientRect();
+          return rect.top <= 1 && rect.height < win.innerHeight / 3 ? rect.height : 0;
+        }
+        probe = probe.parentElement;
+      }
+      return 0;
     }
 
     var FOCUSABLE = 'input:not([type="hidden"]), select, textarea, button, a[href], [tabindex]:not([tabindex="-1"]), [contenteditable=""], [contenteditable="true"], video[controls], audio[controls], iframe, summary';
@@ -1459,6 +1479,45 @@
       return best ? { documentKey: state.documentKey, nodeKey: best } : null;
     }
 
+    /**
+     * The element that actually scrolls the document: normally
+     * `document.scrollingElement`, but some sites scroll an inner container
+     * that holds the main content.
+     */
+    function scrollContainer() {
+      var main = doc.scrollingElement || doc.documentElement;
+      if (main && main.scrollHeight > main.clientHeight + 4) return main;
+      var el = state.rootElement;
+      while (el && el !== doc.body && el !== doc.documentElement) {
+        var style = win.getComputedStyle(el);
+        if (/(auto|scroll|overlay)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 4) return el;
+        el = el.parentElement;
+      }
+      return main;
+    }
+
+    /** Keyboard scrolling of the live page: line, half page, top, bottom. */
+    function scrollPage(action) {
+      var target = scrollContainer();
+      if (!target) return { ok: false, reason: 'no-scroll-container' };
+      var reduce = win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var viewport = target === doc.scrollingElement || target === doc.documentElement ? win.innerHeight : target.clientHeight;
+      var half = Math.max(80, Math.round(viewport / 2));
+      var line = 64;
+      var smooth = !reduce && (action === 'halfDown' || action === 'halfUp' || action === 'top' || action === 'bottom');
+      var behavior = smooth ? 'smooth' : 'auto';
+      switch (action) {
+        case 'down': target.scrollBy({ top: line, behavior: behavior }); break;
+        case 'up': target.scrollBy({ top: -line, behavior: behavior }); break;
+        case 'halfDown': target.scrollBy({ top: half, behavior: behavior }); break;
+        case 'halfUp': target.scrollBy({ top: -half, behavior: behavior }); break;
+        case 'top': target.scrollTo({ top: 0, behavior: behavior }); break;
+        case 'bottom': target.scrollTo({ top: target.scrollHeight, behavior: behavior }); break;
+        default: return { ok: false, reason: 'unknown-action' };
+      }
+      return { ok: true };
+    }
+
     // ---------------------------------------------------------------------------
     // Editable focus detection
     // ---------------------------------------------------------------------------
@@ -1487,6 +1546,7 @@
       scrollToRef: scrollToRef,
       revealRef: revealRef,
       currentHeading: currentHeading,
+      scrollPage: scrollPage,
       activeEditable: activeEditable,
       get documentKey() { return state.documentKey; },
       get rootElement() { return state.rootElement; },
@@ -1525,7 +1585,11 @@
       var model = extractor.extract();
       model.trigger = trigger;
       // Unchanged re-runs are not worth a message, except when explicitly requested.
-      if (model.changed || trigger === 'manual') post({ type: 'pageModel', model: model });
+      if (model.changed || trigger === 'manual') {
+        post({ type: 'pageModel', model: model });
+        lastHeadingKey = undefined;
+        setTimeout(reportCurrentHeading, 0);
+      }
     } catch (e) {
       post({ type: 'error', message: String(e && e.message || e), stack: String(e && e.stack || '') });
     }
@@ -1581,6 +1645,22 @@
   window.addEventListener('blur', function () { setTimeout(reportEditable, 0); });
   window.addEventListener('focus', function () { setTimeout(reportEditable, 0); });
 
+  // Current section for the Outline lens: reported on scroll (throttled), only when it changes.
+  var lastHeadingKey;
+  var headingTimer = null;
+  function reportCurrentHeading() {
+    headingTimer = null;
+    var ref = extractor.currentHeading();
+    var key = ref ? ref.nodeKey : null;
+    if (key === lastHeadingKey) return;
+    lastHeadingKey = key;
+    post({ type: 'currentHeading', documentKey: extractor.documentKey, nodeKey: key });
+  }
+  // Capture phase so inner scroll containers are seen too.
+  document.addEventListener('scroll', function () {
+    if (!headingTimer) headingTimer = setTimeout(reportCurrentHeading, 120);
+  }, { capture: true, passive: true });
+
   // Small API for the host. Lives only in this isolated world.
   window.__tvali = {
     version: EXTRACTOR.version,
@@ -1588,6 +1668,7 @@
     scrollToRef: function (documentKey, nodeKey) { return extractor.scrollToRef(documentKey, nodeKey); },
     revealRef: function (documentKey, nodeKey) { return extractor.revealRef(documentKey, nodeKey); },
     currentHeading: function (offset) { return extractor.currentHeading(offset); },
+    scrollPage: function (action) { return extractor.scrollPage(action); },
     isEditableFocused: function () { return extractor.activeEditable(); },
     documentKey: function () { return extractor.documentKey; },
     /** Exposed for development probes only. */

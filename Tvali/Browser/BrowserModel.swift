@@ -38,6 +38,8 @@ final class BrowserModel: NSObject {
     private(set) var statusMessage: String?
     /// Incremented whenever something asks the address field to take focus (⌘L).
     private(set) var addressFocusRequest = 0
+    /// Mirrors the address field's focus so the key router never steals typing.
+    @ObservationIgnored var isAddressFieldFocused = false
 
     // MARK: Extraction state
 
@@ -53,6 +55,20 @@ final class BrowserModel: NSObject {
     private(set) var isEditableFocused = false
     /// Debug side panel visibility (⌘⇧D).
     private(set) var isDebugPanelVisible = false
+
+    // MARK: Outline state
+
+    private(set) var isOutlineVisible = false
+    /// True while j/k/h/l/Return drive the outline instead of the content.
+    private(set) var isOutlineFocused = false
+    private(set) var outline = OutlineState()
+    /// The section being read (top of the native viewport or of the Reader).
+    private(set) var currentSection: NodeRef?
+    /// Scroll commands for the Reader; the id makes repeated commands distinct.
+    private(set) var readerScrollRequest: ReaderScrollRequest?
+    @ObservationIgnored private var readerScrollCounter = 0
+    @ObservationIgnored private var sectionAtReaderEntry: NodeRef?
+    @ObservationIgnored private var keyRouter: KeyRouter?
 
     // MARK: Lens state
 
@@ -117,7 +133,18 @@ final class BrowserModel: NSObject {
             self?.receive(model, data: data, notes: notes)
         }
         extractor.onEditableFocus = { [weak self] editable in
-            self?.isEditableFocused = editable
+            guard let self else { return }
+            isEditableFocused = editable
+            // Clicking into a page field takes keyboard focus away from the outline.
+            if editable { isOutlineFocused = false }
+        }
+        extractor.onCurrentHeading = { [weak self] ref in
+            guard let self, viewMode == .native else { return }
+            guard ref == nil || ref?.documentKey == pageModel?.documentKey else { return }
+            if currentSection != ref { currentSection = ref }
+        }
+        (webView as? TvaliWebView)?.onBecomeFirstResponder = { [weak self] in
+            self?.isOutlineFocused = false
         }
         extractor.onError = { [weak self] message in
             log.error("extractor error: \(message, privacy: .public)")
@@ -136,6 +163,10 @@ final class BrowserModel: NSObject {
         for keyPath in Self.observedKeyPaths {
             webView.addObserver(self, forKeyPath: keyPath, options: [.new], context: nil)
         }
+
+        let router = KeyRouter(browser: self)
+        router.install()
+        keyRouter = router
     }
 
     // MARK: Actions
@@ -197,7 +228,14 @@ final class BrowserModel: NSObject {
             return
         }
         log.info("lens: enter reader for \(self.url?.absoluteString ?? "-", privacy: .public)")
+        sectionAtReaderEntry = currentSection
         viewMode = .reader
+        // The page must not keep keyboard focus underneath the Reader.
+        resignPageFocus()
+        // Open the Reader at the section that was being read.
+        if let currentSection {
+            requestReaderScroll(.heading(currentSection), animated: false)
+        }
     }
 
     /// Back to the live page. (The observation log hooks in here in M5.)
@@ -206,7 +244,12 @@ final class BrowserModel: NSObject {
         readerDecisionTask?.cancel()
         keepReaderAfterNavigation = false
         viewMode = .native
-        focusPage()
+        if !isOutlineFocused { focusPage() }
+        // Keep the reading position: if the Reader moved to another section, follow it.
+        if let currentSection, currentSection != sectionAtReaderEntry {
+            Task { await extractor.scroll(to: currentSection) }
+        }
+        sectionAtReaderEntry = nil
     }
 
     /// A link activated inside the Reader: navigate, and stay in Reader if
@@ -275,6 +318,158 @@ final class BrowserModel: NSObject {
         isDebugPanelVisible.toggle()
     }
 
+    private func resignPageFocus() {
+        if let window = webView.window,
+           let responder = window.firstResponder as? NSView,
+           responder.isDescendant(of: webView) {
+            window.makeFirstResponder(nil)
+        }
+    }
+
+    // MARK: Outline
+
+    func toggleOutline() {
+        if isOutlineVisible {
+            isOutlineVisible = false
+            focusContent()
+        } else {
+            isOutlineVisible = true
+            focusOutline()
+        }
+    }
+
+    func focusOutline() {
+        guard isOutlineVisible else { return }
+        isOutlineFocused = true
+        resignPageFocus()
+        if outline.selection == nil {
+            outline.reveal(currentSection, in: pageModel?.outline ?? [])
+        }
+    }
+
+    /// Keyboard focus back to the page or the Reader.
+    func focusContent() {
+        isOutlineFocused = false
+        if viewMode == .native { focusPage() }
+    }
+
+    /// Mouse: select a row and jump to it; keyboard focus stays with the content.
+    func selectOutlineRow(_ ref: NodeRef) {
+        outline.select(ref.nodeKey)
+        jump(to: ref)
+        isOutlineFocused = false
+    }
+
+    func toggleOutlineRow(_ nodeKey: String) {
+        outline.toggle(nodeKey)
+    }
+
+    /// Scrolls the visible view (native or Reader) to a section.
+    func jump(to ref: NodeRef) {
+        log.info("outline: jump to \(ref.nodeKey, privacy: .public) in \(self.viewMode == .reader ? "reader" : "native", privacy: .public)")
+        currentSection = ref
+        if viewMode == .reader {
+            requestReaderScroll(.heading(ref), animated: true)
+        } else {
+            Task { await scroll(to: ref) }
+        }
+    }
+
+    /// Reported by the Reader as the user scrolls.
+    func setReaderCurrentSection(_ ref: NodeRef?) {
+        guard viewMode == .reader, currentSection != ref else { return }
+        log.debug("reader: current section \(ref?.nodeKey ?? "-", privacy: .public)")
+        currentSection = ref
+    }
+
+    private func requestReaderScroll(_ action: ReaderScrollAction, animated: Bool = true) {
+        readerScrollCounter += 1
+        readerScrollRequest = ReaderScrollRequest(id: readerScrollCounter, action: action, animated: animated)
+    }
+
+    // MARK: Keyboard
+
+    /// Who should receive normal-mode keys right now.
+    func keyContext(firstResponder: NSResponder?) -> KeyContext {
+        if isOutlineVisible && isOutlineFocused { return .outline }
+        if viewMode == .reader { return .reader }
+        let inPage = (firstResponder as? NSView)?.isDescendant(of: webView) ?? false
+        if inPage && isEditableFocused { return .passthrough }
+        return .native
+    }
+
+    /// Performs a normal-mode action; returns false to let the key through.
+    func perform(_ action: KeyAction, in context: KeyContext) -> Bool {
+        switch context {
+        case .passthrough:
+            return false
+        case .outline:
+            return performInOutline(action)
+        case .reader:
+            switch action {
+            case .lineDown: requestReaderScroll(.line(1))
+            case .lineUp: requestReaderScroll(.line(-1))
+            case .halfDown: requestReaderScroll(.half(1))
+            case .halfUp: requestReaderScroll(.half(-1))
+            case .top: requestReaderScroll(.top)
+            case .bottom: requestReaderScroll(.bottom)
+            case .toggleReader, .escape: leaveReader()
+            case .toggleOutline: toggleOutline()
+            case .switchFocus:
+                guard isOutlineVisible else { return false }
+                focusOutline()
+            case .collapse, .expand, .activate:
+                return false
+            }
+            return true
+        case .native:
+            switch action {
+            case .lineDown: scrollPage("down")
+            case .lineUp: scrollPage("up")
+            case .halfDown: scrollPage("halfDown")
+            case .halfUp: scrollPage("halfUp")
+            case .top: scrollPage("top")
+            case .bottom: scrollPage("bottom")
+            case .toggleReader: enterReader()
+            case .toggleOutline: toggleOutline()
+            case .switchFocus:
+                guard isOutlineVisible else { return false }
+                focusOutline()
+            case .escape, .collapse, .expand, .activate:
+                return false // the page may use these
+            }
+            return true
+        }
+    }
+
+    private func performInOutline(_ action: KeyAction) -> Bool {
+        let sections = pageModel?.outline ?? []
+        switch action {
+        case .lineDown: outline.move(1, in: sections, current: currentSection)
+        case .lineUp: outline.move(-1, in: sections, current: currentSection)
+        case .halfDown: outline.move(8, in: sections, current: currentSection)
+        case .halfUp: outline.move(-8, in: sections, current: currentSection)
+        case .top: outline.selectFirst(in: sections)
+        case .bottom: outline.selectLast(in: sections)
+        case .collapse: outline.collapseOrParent(in: sections)
+        case .expand: outline.expandOrChild(in: sections)
+        case .activate:
+            if let ref = outline.selectedRef(in: sections) {
+                jump(to: ref)
+                focusContent()
+            }
+        case .escape, .switchFocus: focusContent()
+        case .toggleOutline: toggleOutline()
+        case .toggleReader: toggleReader()
+        }
+        return true
+    }
+
+    private func scrollPage(_ action: String) {
+        guard url != nil, loadError == nil else { return }
+        Task { await extractor.scrollPage(action) }
+    }
+
     /// Asks the extractor to run again immediately.
     func requestExtraction() {
         Task { await extractor.requestExtraction() }
@@ -316,6 +511,18 @@ final class BrowserModel: NSObject {
         return model
     }
 
+    /// Development aid (⌥⌘⇧S): writes lens / focus state to the log.
+    func logLensState() {
+        let responder = webView.window?.firstResponder
+        let responderName = responder.map { String(describing: type(of: $0)) } ?? "nil"
+        let mode = viewMode == .reader ? "reader" : "native"
+        let selection = outline.selection ?? "-"
+        let current = currentSection?.nodeKey ?? "-"
+        let rows = outline.rows(for: pageModel?.outline ?? []).count
+        let context = String(describing: keyContext(firstResponder: responder))
+        log.notice("state: mode=\(mode, privacy: .public) outlineVisible=\(self.isOutlineVisible) outlineFocused=\(self.isOutlineFocused) selection=\(selection, privacy: .public) current=\(current, privacy: .public) rows=\(rows) addressFocused=\(self.isAddressFieldFocused) editable=\(self.isEditableFocused) responder=\(responderName, privacy: .public) context=\(context, privacy: .public)")
+    }
+
     /// Development aid (⌥⌘⇧C): puts the current PageModel JSON on the clipboard.
     func copyPageModelJSON() {
         guard let data = pageModelData, let string = String(data: data, encoding: .utf8) else {
@@ -351,6 +558,7 @@ final class BrowserModel: NSObject {
         pageModelData = data
         extractionNotes = notes
         extractionError = nil
+        outline.sync(documentKey: model.documentKey)
         decideReaderAfterNavigation(model)
 
         let stats = model.stats
@@ -371,6 +579,8 @@ final class BrowserModel: NSObject {
     }
 
     private func clearExtraction() {
+        currentSection = nil
+        outline.sync(documentKey: nil)
         pageModel = nil
         pageModelData = nil
         extractionNotes = []
@@ -538,4 +748,20 @@ extension BrowserModel: WKUIDelegate {
         }
         return nil
     }
+}
+
+// MARK: - Reader scroll commands
+
+nonisolated enum ReaderScrollAction: Equatable, Sendable {
+    case line(Int)
+    case half(Int)
+    case top
+    case bottom
+    case heading(NodeRef)
+}
+
+nonisolated struct ReaderScrollRequest: Equatable, Sendable {
+    let id: Int
+    let action: ReaderScrollAction
+    let animated: Bool
 }
