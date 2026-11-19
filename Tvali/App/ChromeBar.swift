@@ -38,6 +38,16 @@ struct ChromeBar: View {
 
                 ExtractionBadge()
                     .padding(.leading, Tokens.Spacing.xs)
+
+                ChromeIconButton(
+                    systemImage: "doc.plaintext",
+                    label: browser.viewMode == .reader ? "Show live page (⌘⇧R)" : "Open Reader (⌘⇧R)",
+                    enabled: browser.isReaderAvailable || browser.viewMode == .reader,
+                    active: browser.viewMode == .reader
+                ) {
+                    browser.toggleReader()
+                }
+                .padding(.leading, Tokens.Spacing.xs)
             }
             .padding(.trailing, Tokens.Spacing.m)
             .frame(height: Tokens.Layout.chromeBarHeight)
@@ -167,6 +177,7 @@ struct ChromeIconButton: View {
     let systemImage: String
     let label: String
     var enabled = true
+    var active = false
     let action: () -> Void
 
     @State private var hovering = false
@@ -178,12 +189,12 @@ struct ChromeIconButton: View {
                 .frame(width: 28, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.small)
-                        .fill(hovering && enabled ? Tokens.Colors.surface3 : .clear)
+                        .fill(active ? Tokens.Colors.surface3 : (hovering && enabled ? Tokens.Colors.surface3 : .clear))
                 )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(enabled ? Tokens.Colors.textSecondary : Tokens.Colors.textMuted.opacity(0.45))
+        .foregroundStyle(active ? Tokens.Colors.accent : (enabled ? Tokens.Colors.textSecondary : Tokens.Colors.textMuted.opacity(0.45)))
         .disabled(!enabled)
         .onHover { hovering = $0 }
         .help(label)

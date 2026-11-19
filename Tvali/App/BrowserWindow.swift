@@ -9,6 +9,7 @@ import SwiftUI
 
 struct BrowserWindow: View {
     @Environment(BrowserModel.self) private var browser
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,6 +26,11 @@ struct BrowserWindow: View {
                     if let error = browser.loadError {
                         LoadErrorView(error: error)
                     }
+
+                    if browser.viewMode == .reader {
+                        ReaderView()
+                            .transition(reduceMotion ? .identity : .opacity)
+                    }
                 }
                 .overlay(alignment: .bottomLeading) {
                     if let message = browser.statusMessage {
@@ -33,7 +39,16 @@ struct BrowserWindow: View {
                             .transition(.opacity)
                     }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if browser.shouldHintReader {
+                        ReaderHint()
+                            .padding(Tokens.Spacing.m)
+                            .transition(.opacity)
+                    }
+                }
                 .animation(.easeOut(duration: 0.15), value: browser.statusMessage)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: browser.viewMode)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: browser.shouldHintReader)
 
                 if browser.isDebugPanelVisible {
                     Rectangle().fill(Tokens.Colors.border).frame(width: 1)
@@ -112,6 +127,41 @@ private struct LoadErrorView: View {
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tokens.Colors.background)
+    }
+}
+
+// MARK: - Reader hint
+
+/// Quiet, clickable "Reader available" chip shown in native view for documents.
+private struct ReaderHint: View {
+    @Environment(BrowserModel.self) private var browser
+
+    var body: some View {
+        Button {
+            browser.enterReader()
+        } label: {
+            HStack(spacing: Tokens.Spacing.s) {
+                Image(systemName: "doc.plaintext")
+                Text("Reader")
+                KeyCap("⌘⇧R")
+            }
+            .font(Tokens.Typography.chromeSmall)
+            .foregroundStyle(Tokens.Colors.textSecondary)
+            .padding(.horizontal, Tokens.Spacing.m)
+            .padding(.vertical, Tokens.Spacing.s)
+            .background(
+                RoundedRectangle(cornerRadius: Tokens.Radius.small)
+                    .fill(Tokens.Colors.surface2)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.Radius.small)
+                    .strokeBorder(Tokens.Colors.border, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Open this page in the Reader lens (⌘⇧R)")
+        .accessibilityLabel("Reader available. Open Reader")
     }
 }
 

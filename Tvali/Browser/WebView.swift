@@ -2,11 +2,28 @@
 //  WebView.swift
 //  Tvali
 //
-//  Thin SwiftUI wrapper around the model's long-lived WKWebView.
+//  Thin SwiftUI wrapper around the model's long-lived WKWebView, plus the
+//  WKWebView subclass that keeps app-level shortcuts ahead of the page.
 //
 
+import AppKit
 import SwiftUI
 import WebKit
+
+/// WKWebView normally offers key equivalents to the page first, so a page
+/// that calls `preventDefault()` on keydown can swallow ⌘L, ⌘⇧R, etc.
+/// App-level shortcuts must win (brief §8), so the main menu gets the
+/// first look; only unclaimed key equivalents reach the page.
+final class TvaliWebView: WKWebView {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.command),
+           let menu = NSApp.mainMenu,
+           menu.performKeyEquivalent(with: event) {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
 
 struct WebView: NSViewRepresentable {
     let webView: WKWebView

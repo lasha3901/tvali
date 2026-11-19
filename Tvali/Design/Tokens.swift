@@ -8,7 +8,8 @@
 
 import SwiftUI
 
-enum Tokens {
+/// Pure constants, usable from any isolation.
+nonisolated enum Tokens {
 
     // MARK: Colors
 
@@ -71,6 +72,36 @@ enum Tokens {
         }
     }
 
+    // MARK: Reader
+
+    enum Reader {
+        /// Reading column width (~70 characters at the prose size).
+        static let columnWidth: CGFloat = 720
+        static let proseSize: CGFloat = 17
+        static let proseLineSpacing: CGFloat = 6
+        static let codeSize: CGFloat = 13.5
+        static let smallSize: CGFloat = 14
+
+        static func headingSize(level: Int) -> CGFloat {
+            switch level {
+            case 1: 30
+            case 2: 24
+            case 3: 20
+            case 4: 17.5
+            default: 16
+            }
+        }
+
+        static func headingTopPadding(level: Int) -> CGFloat {
+            switch level {
+            case 1: Tokens.Spacing.xl
+            case 2: Tokens.Spacing.xl
+            case 3: Tokens.Spacing.l
+            default: Tokens.Spacing.m
+            }
+        }
+    }
+
     // MARK: Layout
 
     enum Layout {
@@ -82,7 +113,7 @@ enum Tokens {
     }
 }
 
-extension Color {
+nonisolated extension Color {
     /// Builds an opaque sRGB color from a 0xRRGGBB literal.
     init(hex: UInt32) {
         self.init(

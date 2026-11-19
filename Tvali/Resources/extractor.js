@@ -117,6 +117,12 @@
     }
 
     var HIDDEN_CLASS = /(^|[\s_-])(sr-only|visually-?hidden|screen-reader-(only|text)|offscreen|a11y-hidden)([\s_-]|$)/;
+    /** Page chrome that lives inside the content area (wiki edit links, skip links). */
+    var CHROME_CLASS = /(^|\s)(mw-editsection|mw-jump-link|edit-section|edit-page-link|skip-link|skip-to-content)(\s|$)/;
+    /** Custom-element names that are page chrome rather than content. */
+    var NOISE_TAG = /(placement|-ad$|-ads$|-ad-|advert|sponsor|survey|feedback|cookie|banner|newsletter|promo)/;
+    /** Ad slots, matched as whole class tokens only. */
+    var AD_CLASS = /(^|\s)(ad|ads|advert|advertisement|adsbygoogle|ad-slot|ad-unit|ad-container|ad-wrapper|ad-banner|pong|pong-box|sponsored|sponsor|promo-box|carbon-ads|carbonads|ethical-ad|ethicalads)(\s|$)/;
     var NEGATIVE_HINT = /(^|[\s_-])(sidebar|side-?nav|navbar|nav|footer|comments?|ad|ads|advert|promo|share|social|related|breadcrumbs?|toc|menu|widget|cookie|banner|skip|popup|modal|newsletter|subscribe)([\s_-]|$)/;
     var POSITIVE_HINT = /(^|[\s_-])(content|article|docs?|documentation|markdown|markdown-body|post|entry|main|prose|body-content|page-content|wiki|mw-parser-output)([\s_-]|$)/;
 
@@ -159,7 +165,16 @@
           role === 'search' || role === 'menu' || role === 'menubar' || role === 'toolbar' ||
           role === 'dialog' || role === 'alertdialog' || role === 'tooltip') return true;
       if ((t === 'header' || t === 'footer') && !el.closest('article, section, main, aside, blockquote, [role="main"], li, figure, details')) return true;
-      if (HIDDEN_CLASS.test(classAndId(el))) return true;
+      var hint = classAndId(el);
+      if (HIDDEN_CLASS.test(hint)) return true;
+      if (AD_CLASS.test(hint) && t !== 'body' && t !== 'main' && t !== 'article') return true;
+      if (CHROME_CLASS.test(hint)) return true;
+      // An <aside> that calls itself a sidebar / TOC is navigation, not a callout.
+      if (t === 'aside' && NEGATIVE_HINT.test(hint)) return true;
+      // Custom elements that are ad placements, surveys or feedback widgets.
+      if (t.indexOf('-') !== -1 && NOISE_TAG.test(t)) return true;
+      // Language label next to a highlighted <pre> (VitePress `span.lang`, Docusaurus badges).
+      if (t === 'span' && /(^|\s)(lang|language-label|code-lang)(\s|$)/.test(hint) && el.parentElement && el.parentElement.querySelector(':scope > pre')) return true;
       if (!isVisible(el)) return true;
       return false;
     }
@@ -218,8 +233,14 @@
       return out;
     }
 
+    /** Text length without script/style/template payloads (GitHub embeds large JSON blobs in <main>). */
     function textLength(el) {
-      return (el.textContent || '').replace(/\s+/g, ' ').length;
+      var total = (el.textContent || '').replace(/\s+/g, ' ').length;
+      var hidden = el.querySelectorAll ? el.querySelectorAll('script, style, template, noscript, textarea') : [];
+      for (var i = 0; i < hidden.length; i++) {
+        total -= (hidden[i].textContent || '').replace(/\s+/g, ' ').length;
+      }
+      return Math.max(0, total);
     }
 
     function linkDensity(el) {
@@ -253,10 +274,15 @@
       }
 
       // If the landmark wraps a single article that holds most of the text, use the article.
+      // A content-hinted article (README `markdown-body`, `entry-content`) wins at a lower share.
       var inner = visibleAll('article', root);
       if (inner.length === 1 && inner[0] !== root) {
         var rootText = textLength(root);
-        if (rootText > 0 && textLength(inner[0]) / rootText >= 0.6) { root = inner[0]; reason += '>article'; }
+        var share = rootText > 0 ? textLength(inner[0]) / rootText : 0;
+        if (share >= 0.6 || (share >= 0.3 && POSITIVE_HINT.test(classAndId(inner[0])))) {
+          root = inner[0];
+          reason += '>article';
+        }
       }
       return { element: root, reason: reason };
     }
@@ -540,7 +566,15 @@
       flushInlines(buf, out, ctx);
     }
 
-    var CALLOUT_CLASS = /(^|[\s_-])(admonition|callout|notecard|custom-block|alert|note|warning|caution|danger|tip|hint|important|info|attention|seealso|theme-admonition)([\s_-]|$)/;
+    /** Whole class tokens that mark an admonition (`user-info`, `notes-list` do not count). */
+    var CALLOUT_TOKEN = /^(admonition|callout|notecard|custom-block|alert|note|warning|caution|danger|tip|hint|important|attention|seealso|theme-admonition|(admonition|alert|callout|custom-block|notecard)-[\w-]+)$/;
+    var CALLOUT_CLASS = {
+      test: function (hint) {
+        var tokens = hint.split(/\s+/);
+        for (var i = 0; i < tokens.length; i++) if (CALLOUT_TOKEN.test(tokens[i])) return true;
+        return false;
+      }
+    };
     var CALLOUT_VARIANT = [
       [/(^|[\s_-])(danger|error|critical)([\s_-]|$)/, 'danger'],
       [/(^|[\s_-])(warning|caution|attention|important|deprecated|alert-warning)([\s_-]|$)/, 'warning'],
@@ -651,10 +685,16 @@
       if (t === 'aside' || role === 'note' || ((t === 'div' || t === 'section') && CALLOUT_CLASS.test(classAndId(el)))) {
         var cBlocks = [];
         walkChildren(el, cBlocks, ctx);
-        if (cBlocks.length) {
-          ctx.stats.callouts++;
-          ctx.addBlock(out, { type: 'callout', variant: calloutVariant(classAndId(el)), blocks: cBlocks });
+        var labelWord = dropRedundantCalloutLabel(cBlocks);
+        if (!cBlocks.length) return;
+        // A bare <aside> holding one short line (post metadata like "edited …") is not a callout.
+        if (t === 'aside' && role !== 'note' && !CALLOUT_CLASS.test(classAndId(el)) && isShortMetadata(cBlocks)) {
+          for (var b = 0; b < cBlocks.length; b++) { ctx.blocks--; ctx.addBlock(out, cBlocks[b]); }
+          return;
         }
+        ctx.stats.callouts++;
+        var variant = labelWord ? calloutVariant(labelWord) : calloutVariant(classAndId(el));
+        ctx.addBlock(out, { type: 'callout', variant: variant, blocks: cBlocks });
         return;
       }
       if (t === 'details') {
@@ -697,6 +737,48 @@
           portalBlock(el, out, ctx, 'unsupported', 'Custom element <' + t + '>');
         }
       }
+    }
+
+    var CALLOUT_LABEL_TEXT = /^(note|notes|warning|tip|tips|hint|danger|important|caution|attention|info|information)[:.!]?$/i;
+
+    /**
+     * DocC/Sphinx/VitePress render the admonition type as a first line ("Note");
+     * the lens shows it already. Returns the label word (lowercased) when one was removed.
+     */
+    function dropRedundantCalloutLabel(blocks) {
+      if (blocks.length < 2) return null;
+      var first = blocks[0];
+      if (first.type !== 'paragraph' && first.type !== 'heading') return null;
+      var text = inlineText(first.inlines).trim();
+      if (!CALLOUT_LABEL_TEXT.test(text)) return null;
+      blocks.shift();
+      return text.replace(/[:.!]$/, '').toLowerCase();
+    }
+
+    /** True for a list whose every item is a single link and nothing else (breadcrumbs, tag lists). */
+    function isLinkOnlyList(block) {
+      if (block.type !== 'list' || !block.items.length) return false;
+      for (var i = 0; i < block.items.length; i++) {
+        var item = block.items[i];
+        if (item.length !== 1 || item[0].type !== 'paragraph') return false;
+        var inl = item[0].inlines;
+        if (inl.length !== 1 || inl[0].type !== 'link') return false;
+      }
+      return true;
+    }
+
+    function isShortMetadata(blocks) {
+      if (blocks.length > 2) return false;
+      var chars = 0;
+      for (var i = 0; i < blocks.length; i++) {
+        if (blocks[i].type !== 'paragraph') return false;
+        chars += inlineText(blocks[i].inlines).length;
+      }
+      return chars <= 120;
+    }
+
+    function isSingleLinkParagraph(block) {
+      return block.type === 'paragraph' && block.inlines.length === 1 && block.inlines[0].type === 'link';
     }
 
     /** Labels of a radio-button tab strip, or null if `el` is not one. */
@@ -823,7 +905,8 @@
     // Code ---------------------------------------------------------------------
 
     var GUTTER_CLASS = /(^|[\s_-])(linenos?|line-numbers?|line-numbers-rows|lineno|gutter|hljs-ln-numbers|hljs-ln-n|ln-numbers|line-number|copy|clipboard|copy-button|code-copy|btn)([\s_-]|$)/;
-    var LANG_CLASS = /(?:^|\s)(?:language|lang|highlight-source|highlight|sourceCode|brush:)[-_ ]([a-z][\w#+.-]*)/i;
+    /** Matched against single class tokens: language-swift, lang-js, highlight-source-swift, highlight-python, brush:js. */
+    var LANG_CLASS = /^(?:language|lang|highlight-source|highlight|sourceCode|brush)[-_:]([a-z][\w#+.-]*)$/i;
     var LANG_IGNORE = { text: 1, plain: 1, plaintext: 1, none: 1, 'default': 1, nohighlight: 1, 'no-highlight': 1, hljs: 1, highlight: 1, line: 1, lines: 1, numbers: 1, console: 1, txt: 1 };
 
     function codeText(pre) {
@@ -871,8 +954,11 @@
         var dataLang = attr(el, 'data-lang') || attr(el, 'data-language') || attr(el, 'data-syntax') || attr(el, 'lang-name');
         if (dataLang && !LANG_IGNORE[dataLang.toLowerCase()]) return dataLang.toLowerCase();
         var cls = typeof el.className === 'string' ? el.className : '';
-        var m = LANG_CLASS.exec(cls);
-        if (m && !LANG_IGNORE[m[1].toLowerCase()]) return m[1].toLowerCase();
+        var tokens = cls.split(/\s+/);
+        for (var k = 0; k < tokens.length; k++) {
+          var m = LANG_CLASS.exec(tokens[k]);
+          if (m && !LANG_IGNORE[m[1].toLowerCase()]) return m[1].toLowerCase();
+        }
       }
       return null;
     }
@@ -894,7 +980,9 @@
 
     function tableBlock(table, out, ctx) {
       var hint = classAndId(table);
-      if (table.querySelector('table') || table.querySelector('pre') || /highlight/.test(hint)) {
+      // Code in cells (Pygments line-number tables) is never a data table.
+      // Nested tables are allowed: their content is flattened into the cell text.
+      if (table.querySelector('pre') || /highlight/.test(hint)) {
         flattenTable(table, out, ctx);
         return;
       }
@@ -1265,6 +1353,10 @@
           throw e;
         }
       }
+
+      // Breadcrumbs / tag strips: link-only lists and single-link paragraphs
+      // before the first real content block.
+      while (body.length && (isLinkOnlyList(body[0]) || isSingleLinkParagraph(body[0]))) body.shift();
 
       var links = ctx.links.slice();
       try {

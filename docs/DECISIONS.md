@@ -31,3 +31,15 @@ One line each: decision — reason — date.
 - Message handler is registered with `add(_:contentWorld:name:)` for the `TvaliExtractor` world only; messages are strings capped at 8 MB — 2026-11-15
 - Dev aid (DEBUG only): "Run Probe Script" (⌘⇧P) evaluates the clipboard's JavaScript inside the extractor world and logs the result — the agent cannot see the screen and System Events typing proved flaky, so this is how pages are inspected and navigated during development — 2026-11-15
 - `stats` (root tag, root reason, durations, block counts) is an extra top-level field outside the v0.1 schema; it is optional on the Swift side — 2026-11-15
+
+## M3 — Reader lens
+
+- Reader is a SwiftUI overlay above the live `WKWebView` (ZStack), never a replacement; Esc / ⌘⇧R returns. New pages always open native; only Reader-initiated navigations (links, reload, back/forward from Reader) keep Reader, and only if the new page classifies as `document` (else native after a 2.5 s grace period) — brief §4, §7.1 — 2026-11-16
+- "Reader available" = not `application` and at least one non-Portal block; the bottom-right hint only shows for `document` with confidence ≥ 0.5 — 2026-11-16
+- Inline content → `AttributedString` built field by field (font, color, link URL). No HTML/Markdown parsing anywhere — §11.2 — 2026-11-16
+- Lens images: one `URLSession(.ephemeral)` with cookies, credential storage and cache disabled, no Referer, 15 MB cap; failure renders a media Portal with "Show in page" — accepted decision #6 — 2026-11-16
+- Tables use explicit per-column widths estimated from text length (72–320 pt) instead of SwiftUI `Grid`, which mis-measured wrapping cells and overlapped rows on Wikipedia infoboxes — 2026-11-16
+- `TvaliWebView` overrides `performKeyEquivalent` so the main menu sees ⌘-shortcuts before the page (pages that `preventDefault` keydown could otherwise swallow ⌘L / ⌘⇧R) — §8 "app-level shortcuts win" — 2026-11-16
+- Reader previews use real PageModels captured from the test pages (`ReaderFixtures.swift`, DEBUG only, first 90 blocks each) — the agent verifies layout via rendered previews since it cannot see the running window — 2026-11-16
+- Extractor tuning from Reader review: ad placements / survey / feedback custom elements and sidebar `<aside>`s excluded; breadcrumb link lists and leading single-link paragraphs stripped; redundant "Note"/"Warning" first lines inside callouts dropped (and used to pick the variant); `[edit]` links excluded; callout detection matches whole class tokens only (`user-info` is not a callout); code language from single class tokens (`highlight-source-swift` → `swift`); text-length scoring ignores `<script>/<style>` payloads, which let GitHub's README `article` win — 2026-11-18
+- Syntax highlighting skipped for the spike (optional in §7.1) — 2026-11-16

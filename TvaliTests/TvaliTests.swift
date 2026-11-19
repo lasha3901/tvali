@@ -133,6 +133,44 @@ struct PageModelDecodingTests {
     }
 }
 
+@Suite("Reader")
+@MainActor
+struct ReaderTests {
+
+    @Test("Internal anchors resolve to heading refs, including nested ones")
+    func anchorLookup() throws {
+        let json = """
+        {
+          "schemaVersion": "0.1.0", "extractor": { "name": "t", "version": "0" },
+          "revision": 1, "documentKey": "d", "capturedAt": "x",
+          "meta": { "url": "https://e.com/p", "title": "P", "dir": "ltr" },
+          "classification": { "kind": "document", "confidence": 0.9, "signals": [] },
+          "outline": [],
+          "body": [
+            { "type": "heading", "level": 2, "inlines": [{ "type": "text", "text": "A" }], "anchor": "a", "ref": { "documentKey": "d", "nodeKey": "n1" } },
+            { "type": "callout", "variant": "note", "blocks": [
+              { "type": "heading", "level": 3, "inlines": [{ "type": "text", "text": "B" }], "anchor": "b c", "ref": { "documentKey": "d", "nodeKey": "n2" } }
+            ] }
+          ],
+          "resources": { "links": [], "images": [] },
+          "limits": { "truncated": false, "reasons": [] }
+        }
+        """
+        let (model, _) = try PageModelDecoder.decode(Data(json.utf8))
+        #expect(ReaderAnchors.ref(forAnchor: "a", in: model)?.nodeKey == "n1")
+        #expect(ReaderAnchors.ref(forAnchor: "b c", in: model)?.nodeKey == "n2")
+        #expect(ReaderAnchors.ref(forAnchor: "missing", in: model) == nil)
+    }
+
+    @Test("Inline renderer keeps link URLs and plain text, never markup")
+    func inlineRendering() {
+        let link = LinkInline(text: "docs", url: "https://e.com/docs", ref: NodeRef(documentKey: "d", nodeKey: "n"), external: false)
+        let string = InlineRenderer.attributedString([.text("See <b>"), .link(link), .codeSpan("x()")])
+        #expect(String(string.characters) == "See <b>docsx()")
+        #expect(string.runs.contains { $0.link?.absoluteString == "https://e.com/docs" })
+    }
+}
+
 @Suite("URL input")
 struct URLInputTests {
 

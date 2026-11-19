@@ -46,6 +46,13 @@ struct BrowserCommands: Commands {
         }
 
         CommandMenu("Lens") {
+            Button("Toggle Reader") {
+                browser.toggleReader()
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+
+            Divider()
+
             Button("Toggle Page Model Panel") {
                 browser.toggleDebugPanel()
             }
@@ -62,6 +69,11 @@ struct BrowserCommands: Commands {
                 browser.runProbeScript()
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
+
+            Button("Copy Page Model JSON") {
+                browser.copyPageModelJSON()
+            }
+            .keyboardShortcut("c", modifiers: [.command, .shift, .option])
             #endif
         }
     }

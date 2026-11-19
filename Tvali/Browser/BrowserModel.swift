@@ -54,6 +54,35 @@ final class BrowserModel: NSObject {
     /// Debug side panel visibility (⌘⇧D).
     private(set) var isDebugPanelVisible = false
 
+    // MARK: Lens state
+
+    enum ViewMode: Equatable {
+        case native
+        case reader
+    }
+
+    /// What the window shows on top of the (always alive) web view.
+    private(set) var viewMode: ViewMode = .native
+    /// Set when a navigation started from inside the Reader (link, reload,
+    /// back/forward): the Reader stays open if the new page is a document.
+    @ObservationIgnored private var keepReaderAfterNavigation = false
+    @ObservationIgnored private var readerDecisionTask: Task<Void, Never>?
+
+    /// Reader is offered for anything that is not an application and has real content.
+    var isReaderAvailable: Bool {
+        guard let model = pageModel, model.classification.kind != .application else { return false }
+        return model.body.contains { block in
+            if case .portal = block { return false }
+            return true
+        }
+    }
+
+    /// Quiet "Reader available" hint: only for confident documents, only in native view.
+    var shouldHintReader: Bool {
+        guard viewMode == .native, isReaderAvailable, let model = pageModel else { return false }
+        return model.classification.kind == .document && model.classification.confidence >= 0.5
+    }
+
     /// The live page. Source of truth for everything the lenses show.
     let webView: WKWebView
     /// Bridge to extractor.js running in its isolated content world.
@@ -79,7 +108,7 @@ final class BrowserModel: NSObject {
             installError = error.localizedDescription
         }
 
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView = TvaliWebView(frame: .zero, configuration: configuration)
         super.init()
 
         extractionError = installError
@@ -117,14 +146,18 @@ final class BrowserModel: NSObject {
         load(url)
     }
 
+    /// Explicit navigation (address field): every new page starts in native view.
     func load(_ url: URL) {
+        keepReaderAfterNavigation = false
         loadError = nil
         webView.load(URLRequest(url: url))
     }
 
     func reload() {
+        keepReaderAfterNavigation = viewMode == .reader
         if let failed = loadError?.url {
-            load(failed)
+            loadError = nil
+            webView.load(URLRequest(url: failed))
         } else if webView.url != nil {
             webView.reload()
         }
@@ -136,14 +169,96 @@ final class BrowserModel: NSObject {
 
     func goBack() {
         guard webView.canGoBack else { return }
+        keepReaderAfterNavigation = viewMode == .reader
         loadError = nil
         webView.goBack()
     }
 
     func goForward() {
         guard webView.canGoForward else { return }
+        keepReaderAfterNavigation = viewMode == .reader
         loadError = nil
         webView.goForward()
+    }
+
+    // MARK: Lenses
+
+    func toggleReader() {
+        if viewMode == .reader {
+            leaveReader()
+        } else {
+            enterReader()
+        }
+    }
+
+    func enterReader() {
+        guard isReaderAvailable else {
+            showStatus(pageModel == nil ? "No page model yet" : "Reader isn't available for this page")
+            return
+        }
+        log.info("lens: enter reader for \(self.url?.absoluteString ?? "-", privacy: .public)")
+        viewMode = .reader
+    }
+
+    /// Back to the live page. (The observation log hooks in here in M5.)
+    func leaveReader() {
+        guard viewMode == .reader else { return }
+        readerDecisionTask?.cancel()
+        keepReaderAfterNavigation = false
+        viewMode = .native
+        focusPage()
+    }
+
+    /// A link activated inside the Reader: navigate, and stay in Reader if
+    /// the destination is a document.
+    func openLinkFromReader(_ url: URL) {
+        keepReaderAfterNavigation = true
+        loadError = nil
+        webView.load(URLRequest(url: url))
+    }
+
+    /// Reveal & Focus from a Portal card: switch to native, scroll to the
+    /// element and focus it. The user acts there with real input.
+    func revealFromReader(_ ref: NodeRef) {
+        viewMode = .native
+        keepReaderAfterNavigation = false
+        Task {
+            let result = await reveal(ref)
+            if case .ok = result {
+                showStatus("Revealed in the page · ⌘⇧R returns to Reader")
+            }
+        }
+        focusPage()
+    }
+
+    /// After a Reader-initiated navigation finishes, decide where to stay.
+    private func decideReaderAfterNavigation(_ model: PageModel) {
+        guard viewMode == .reader, keepReaderAfterNavigation else { return }
+        switch model.classification.kind {
+        case .document:
+            keepReaderAfterNavigation = false
+            readerDecisionTask?.cancel()
+        case .application:
+            leaveReader()
+            showStatus("Back to the page — this isn't a document")
+        case .listing, .unknown:
+            break // wait for a better revision or the post-load timeout
+        }
+    }
+
+    private func scheduleReaderDecisionTimeout() {
+        guard viewMode == .reader, keepReaderAfterNavigation else { return }
+        readerDecisionTask?.cancel()
+        readerDecisionTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard let self, !Task.isCancelled, viewMode == .reader, keepReaderAfterNavigation else { return }
+            if isReaderAvailable {
+                keepReaderAfterNavigation = false
+            } else {
+                leaveReader()
+                showStatus("Back to the page — Reader isn't available here")
+            }
+        }
     }
 
     /// Asks the UI to move keyboard focus into the address field.
@@ -191,6 +306,28 @@ final class BrowserModel: NSObject {
     }
 
     #if DEBUG
+    /// Preview / test aid: a model pre-loaded with a PageModel and shown in Reader.
+    static func preview(json: String) -> BrowserModel {
+        let model = BrowserModel()
+        if let (page, notes) = try? PageModelDecoder.decode(Data(json.utf8)) {
+            model.receive(page, data: Data(json.utf8), notes: notes)
+            model.viewMode = .reader
+        }
+        return model
+    }
+
+    /// Development aid (⌥⌘⇧C): puts the current PageModel JSON on the clipboard.
+    func copyPageModelJSON() {
+        guard let data = pageModelData, let string = String(data: data, encoding: .utf8) else {
+            showStatus("No page model to copy")
+            return
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(string, forType: .string)
+        showStatus("Page model JSON copied (\(data.count / 1024) KB)")
+    }
+
     /// Development aid (⌘⇧P): runs the JavaScript currently on the clipboard
     /// inside the extractor world and writes the result to the log.
     func runProbeScript() {
@@ -214,6 +351,7 @@ final class BrowserModel: NSObject {
         pageModelData = data
         extractionNotes = notes
         extractionError = nil
+        decideReaderAfterNavigation(model)
 
         let stats = model.stats
         log.info("""
@@ -350,6 +488,10 @@ extension BrowserModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loadError = nil
         clearExtraction()
+        // Default for every new page is native, unless the Reader itself started this navigation.
+        if viewMode == .reader && !keepReaderAfterNavigation {
+            viewMode = .native
+        }
         refreshState()
     }
 
@@ -363,6 +505,7 @@ extension BrowserModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         refreshState()
+        scheduleReaderDecisionTimeout()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -371,6 +514,7 @@ extension BrowserModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         handleFailure(error)
+        if loadError != nil { leaveReader() }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
