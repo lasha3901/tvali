@@ -27,6 +27,14 @@ Smoke-test set for the Lens spike. Status columns are filled in as milestones la
 - External scheme: a `mailto:` link → confirmation alert, nothing opens without "Open" (not yet exercised)
 - Download: a direct `.zip` link → refused with status chip, page stays (not yet exercised)
 
+## M4 / M5 checks (run 2026-11-18)
+
+- Rust book: `jjj` → 192 px, `d` → half page, `G` → bottom, `gg` → top (mdBook-style scroll container handled)
+- Rust book: `o`, `jjj`, Return → page jumps to section n3; Reader opens at n3; `d`×6 → Reader at n15; Esc → page follows to n15
+- Wikipedia: focus the search input → `j j k` go to the input (context = passthrough), no scroll; after blur `j j` scrolls again
+- MDN: Reader → Esc → chip → `2` logs "დიზაინი"; ⌘⇧L + note logs `lensFailed` and the note
+- Google Maps: panning and ⌘R stay one visit, page type "სხვა"; react.dev SPA link → new visit
+
 ## Known gaps after M3
 
 - Stack Overflow: vote counts, "Share", pager and per-answer metadata appear as short paragraphs.

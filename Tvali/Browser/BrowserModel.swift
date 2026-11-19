@@ -11,6 +11,7 @@ import AppKit
 import Observation
 import OSLog
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 private let log = Logger(subsystem: "dev.tvali", category: "extraction")
@@ -40,6 +41,22 @@ final class BrowserModel: NSObject {
     private(set) var addressFocusRequest = 0
     /// Mirrors the address field's focus so the key router never steals typing.
     @ObservationIgnored var isAddressFieldFocused = false
+    /// Mirrors the lens-failure note field's focus (same reason as above).
+    @ObservationIgnored var isNoteFieldFocused = false
+
+    // MARK: Observation log
+
+    let observations = ObservationStore()
+    /// The visit currently being recorded.
+    @ObservationIgnored private(set) var visitID: UUID?
+    @ObservationIgnored private var visitDocumentKey: String?
+    /// A real (provisional) navigation happened since the visit started.
+    @ObservationIgnored private var navigationSinceVisit = false
+    /// Non-blocking "why back to the page?" chip, shown after leaving a lens.
+    private(set) var returnPrompt: ReturnPrompt?
+    /// "Lens failed" note panel (⌘⇧L).
+    private(set) var failurePrompt: FailurePrompt?
+    @ObservationIgnored private var returnPromptTask: Task<Void, Never>?
 
     // MARK: Extraction state
 
@@ -216,7 +233,7 @@ final class BrowserModel: NSObject {
 
     func toggleReader() {
         if viewMode == .reader {
-            leaveReader()
+            leaveReader(cause: .user)
         } else {
             enterReader()
         }
@@ -228,6 +245,8 @@ final class BrowserModel: NSObject {
             return
         }
         log.info("lens: enter reader for \(self.url?.absoluteString ?? "-", privacy: .public)")
+        recordLensOpened()
+        dismissReturnPrompt()
         sectionAtReaderEntry = currentSection
         viewMode = .reader
         // The page must not keep keyboard focus underneath the Reader.
@@ -238,9 +257,16 @@ final class BrowserModel: NSObject {
         }
     }
 
-    /// Back to the live page. (The observation log hooks in here in M5.)
-    func leaveReader() {
+    /// Why the Reader closed: only user-initiated returns count for the log.
+    enum LeaveCause {
+        case user
+        case automatic
+    }
+
+    /// Back to the live page.
+    func leaveReader(cause: LeaveCause = .automatic) {
         guard viewMode == .reader else { return }
+        if cause == .user { recordReturnToNative() }
         readerDecisionTask?.cancel()
         keepReaderAfterNavigation = false
         viewMode = .native
@@ -263,6 +289,13 @@ final class BrowserModel: NSObject {
     /// Reveal & Focus from a Portal card: switch to native, scroll to the
     /// element and focus it. The user acts there with real input.
     func revealFromReader(_ ref: NodeRef) {
+        // Going to the page to use a widget/form is a return with a known reason.
+        if viewMode == .reader, let visitID {
+            observations.update(visitID) { entry in
+                entry.returnedToNative = true
+                if entry.returnReason == nil { entry.returnReason = .interaction }
+            }
+        }
         viewMode = .native
         keepReaderAfterNavigation = false
         Task {
@@ -334,6 +367,7 @@ final class BrowserModel: NSObject {
             focusContent()
         } else {
             isOutlineVisible = true
+            recordLensOpened()
             focusOutline()
         }
     }
@@ -400,6 +434,13 @@ final class BrowserModel: NSObject {
 
     /// Performs a normal-mode action; returns false to let the key through.
     func perform(_ action: KeyAction, in context: KeyContext) -> Bool {
+        // Number keys answer the return-reason chip; otherwise they belong to the page.
+        if case .chooseReason(let index) = action {
+            guard returnPrompt != nil, context != .passthrough,
+                  ReturnReason.allCases.indices.contains(index) else { return false }
+            chooseReturnReason(ReturnReason.allCases[index])
+            return true
+        }
         switch context {
         case .passthrough:
             return false
@@ -413,12 +454,12 @@ final class BrowserModel: NSObject {
             case .halfUp: requestReaderScroll(.half(-1))
             case .top: requestReaderScroll(.top)
             case .bottom: requestReaderScroll(.bottom)
-            case .toggleReader, .escape: leaveReader()
+            case .toggleReader, .escape: leaveReader(cause: .user)
             case .toggleOutline: toggleOutline()
             case .switchFocus:
                 guard isOutlineVisible else { return false }
                 focusOutline()
-            case .collapse, .expand, .activate:
+            case .collapse, .expand, .activate, .chooseReason:
                 return false
             }
             return true
@@ -435,7 +476,7 @@ final class BrowserModel: NSObject {
             case .switchFocus:
                 guard isOutlineVisible else { return false }
                 focusOutline()
-            case .escape, .collapse, .expand, .activate:
+            case .escape, .collapse, .expand, .activate, .chooseReason:
                 return false // the page may use these
             }
             return true
@@ -461,6 +502,7 @@ final class BrowserModel: NSObject {
         case .escape, .switchFocus: focusContent()
         case .toggleOutline: toggleOutline()
         case .toggleReader: toggleReader()
+        case .chooseReason: return false
         }
         return true
     }
@@ -559,6 +601,7 @@ final class BrowserModel: NSObject {
         extractionNotes = notes
         extractionError = nil
         outline.sync(documentKey: model.documentKey)
+        recordVisit(for: model)
         decideReaderAfterNavigation(model)
 
         let stats = model.stats
@@ -586,6 +629,130 @@ final class BrowserModel: NSObject {
         extractionNotes = []
         extractionError = nil
         isEditableFocused = false
+    }
+
+    // MARK: Observation log
+
+    /// A new document starts a visit; later revisions refine the page-type guess.
+    private func recordVisit(for model: PageModel) {
+        guard let url = URL(string: model.meta.url), let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return }
+        let guess = PageTypeGuesser.guess(url: url, classification: model.classification)
+        // What counts as the same visit:
+        // - the same extractor document (revisions of one page),
+        // - a reload of the same page,
+        // - in-page (SPA) URL changes that keep the path, or any in-page change
+        //   on an application (map panning rewrites the path on every move).
+        let previousURL = visitID.flatMap { observations.entry($0) }.flatMap { URL(string: $0.url) }
+        let samePath = previousURL.map { Self.visitKey($0) == Self.visitKey(url) } ?? false
+        let sameVisit: Bool
+        if model.documentKey == visitDocumentKey {
+            sameVisit = true
+        } else if navigationSinceVisit {
+            sameVisit = samePath
+        } else {
+            sameVisit = samePath || model.classification.kind == .application
+        }
+        navigationSinceVisit = false
+        if sameVisit, let visitID {
+            visitDocumentKey = model.documentKey
+            observations.update(visitID) { entry in
+                entry.url = model.meta.url
+                if !entry.pageTypeEdited { entry.pageType = guess }
+            }
+            return
+        }
+        visitDocumentKey = model.documentKey
+        let entry = ObservationEntry(url: model.meta.url, pageType: guess)
+        visitID = entry.id
+        observations.save(entry)
+        dismissReturnPrompt()
+        failurePrompt = nil
+    }
+
+    /// host + path, lowercased host, no trailing slash: what makes a "page".
+    private static func visitKey(_ url: URL) -> String {
+        var path = url.path()
+        if path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        return (url.host()?.lowercased() ?? "") + path
+    }
+
+    private func recordLensOpened() {
+        guard let visitID else { return }
+        observations.update(visitID) { $0.openedLens = true }
+    }
+
+    private func recordReturnToNative() {
+        guard let visitID else { return }
+        observations.update(visitID) { $0.returnedToNative = true }
+        returnPrompt = ReturnPrompt(visitID: visitID)
+        returnPromptTask?.cancel()
+        returnPromptTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            guard !Task.isCancelled, self?.returnPrompt?.visitID == visitID else { return }
+            self?.returnPrompt = nil
+        }
+    }
+
+    func chooseReturnReason(_ reason: ReturnReason) {
+        guard let prompt = returnPrompt else { return }
+        observations.update(prompt.visitID) { $0.returnReason = reason }
+        dismissReturnPrompt()
+        showStatus("Noted: \(reason.chipLabel)")
+    }
+
+    func dismissReturnPrompt() {
+        returnPromptTask?.cancel()
+        returnPrompt = nil
+    }
+
+    /// ⌘⇧L: mark the lens as failed on this page, with an optional note.
+    func markLensFailed() {
+        guard let visitID, let entry = observations.entry(visitID) else {
+            showStatus("Nothing to mark — no page visit recorded yet")
+            return
+        }
+        observations.update(visitID) { $0.lensFailed = true }
+        failurePrompt = FailurePrompt(visitID: visitID, note: entry.note, pageType: entry.pageType)
+    }
+
+    func saveFailureNote(_ note: String, pageType: PageType) {
+        guard let prompt = failurePrompt else { return }
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        observations.update(prompt.visitID) { entry in
+            entry.note = trimmed
+            if entry.pageType != pageType {
+                entry.pageType = pageType
+                entry.pageTypeEdited = true
+            }
+        }
+        failurePrompt = nil
+        isNoteFieldFocused = false
+        showStatus("Marked: lens failed on this page")
+        focusContent()
+    }
+
+    func cancelFailureNote() {
+        failurePrompt = nil
+        isNoteFieldFocused = false
+        focusContent()
+    }
+
+    /// Writes the log as CSV, columns in the tracking sheet's order.
+    func exportObservations() {
+        let panel = NSSavePanel()
+        panel.title = "Export Observations"
+        panel.allowedContentTypes = [.commaSeparatedText]
+        let day = Date().formatted(.iso8601.year().month().day())
+        panel.nameFieldStringValue = "tvali-observations-\(day).csv"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try observations.exportCSV(to: url)
+            showStatus("Exported \(observations.entries.count) visits")
+        } catch {
+            showStatus("Export failed: \(error.localizedDescription)")
+        }
     }
 
     /// Shows a transient status chip; it clears itself after a few seconds.
@@ -697,6 +864,7 @@ extension BrowserModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loadError = nil
+        navigationSinceVisit = true
         clearExtraction()
         // Default for every new page is native, unless the Reader itself started this navigation.
         if viewMode == .reader && !keepReaderAfterNavigation {
@@ -764,4 +932,17 @@ nonisolated struct ReaderScrollRequest: Equatable, Sendable {
     let id: Int
     let action: ReaderScrollAction
     let animated: Bool
+}
+
+
+// MARK: - Observation prompts
+
+nonisolated struct ReturnPrompt: Equatable, Sendable {
+    let visitID: UUID
+}
+
+nonisolated struct FailurePrompt: Equatable, Sendable {
+    let visitID: UUID
+    var note: String
+    var pageType: PageType
 }

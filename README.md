@@ -1,0 +1,112 @@
+# Tvali — Terminal Browser (Lens spike)
+
+> **Experimental.** This is a spike, not a product. Expect rough edges.
+
+A small, keyboard-first macOS companion browser for developers. It answers one question:
+
+> Does a structured, unified, keyboard-driven view of documentation pages add enough value that I reach for it in real work?
+
+Every page loads in a normal `WKWebView`. Next to it the app builds a **PageModel**, a structured, text-only description of the page. Two **lenses** show that model:
+
+- **Reader** is a native, centered reading column with code blocks, tables, callouts and images. Anything it cannot show safely appears as a **Portal** card that jumps to that spot in the live page.
+- **Outline** is a heading tree in a side panel. It follows your reading position in both views.
+
+A lens never replaces the page. The live page is always one keystroke away.
+
+## Requirements
+
+- macOS 15 or later
+- Xcode 26 or later, Swift 6
+
+There are no third-party dependencies.
+
+## Build and run
+
+1. Open `Tvali.xcodeproj` in Xcode.
+2. Select the **Tvali** scheme and **My Mac**.
+3. Press ⌘R.
+
+Run the unit tests with ⌘U.
+
+## Using it
+
+- Press **⌘L**, type or paste a URL or a bare domain, and press Return. Anything that does not look like an address becomes a DuckDuckGo search.
+- Every page opens in the **native view**. On documentation pages a small **Reader ⌘⇧R** hint appears in the bottom-right corner.
+- Press **r** or **⌘⇧R** to switch between Reader and the live page. **Esc** also leaves the Reader.
+- Press **o** or **⌘⇧O** to open the Outline. Use **j/k** to move, **h/l** to fold, and **Return** to jump.
+
+### Keyboard
+
+| Key | Native view | Reader | Outline (focused) |
+|---|---|---|---|
+| `j` / `k` | scroll a line | scroll a line | next / previous section |
+| `d` / `u` | half page | half page | ±8 sections |
+| `gg` / `G` | top / bottom | top / bottom | first / last section |
+| `r` | open Reader | back to page | toggle Reader |
+| `o` | toggle Outline | toggle Outline | close Outline |
+| `h` / `l` | — | — | collapse / expand |
+| `Return` | — | — | jump to section |
+| `Tab` | focus Outline if open | focus Outline if open | back to content |
+| `Esc` | — | back to page | back to content |
+| `1`–`4` | answer the "why back?" chip | | |
+
+Menu shortcuts:
+
+| Shortcut | Action |
+|---|---|
+| ⌘L | address field |
+| ⌘R | reload |
+| ⌘[ / ⌘] | back / forward |
+| ⌘⇧R | Reader |
+| ⌘⇧O | Outline |
+| ⌘⇧L | mark "lens failed" |
+| ⌥⌘E | export CSV |
+
+Menu shortcuts always win. Single-letter keys go to the page whenever a text field, textarea or contenteditable element on the page has focus. The keys are matched by physical position, so they also work with a Georgian keyboard layout. Change the key map in `Tvali/App/KeyRouter.swift`.
+
+## Observation log
+
+The app keeps a **local-only** log of page visits to support evaluating the spike. Nothing is sent anywhere.
+
+- **Location:** `~/Library/Containers/lashagogsadze.Tvali/Data/Library/Application Support/Tvali/observations.jsonl`. The format is JSON Lines, append-only, and the last line per visit wins.
+- **Per visit:** date, URL, page type (guessed), whether a lens was opened, whether you returned to the page and why, whether the lens failed, and a note.
+- **Why back?** When you leave the Reader yourself, a small chip asks why. Press **1–4** or click an option. You can ignore it and it disappears on its own.
+- **Lens failed:** **⌘⇧L** marks the lens as failed on the current page. It opens a small panel for an optional note and lets you correct the page type.
+- **Export:** **File › Export Observations as CSV…** (⌥⌘E) writes UTF-8 CSV whose columns match the tracking sheet:
+
+  ```
+  თარიღი, URL, გვერდის ტიპი, გახსნა TB-ში, დაბრუნდა native-ზე, დაბრუნების მიზეზი, lens ჩავარდა, შენიშვნა
+  ```
+
+## How it works
+
+```
+Live page (WKWebView)  ── extractor.js in an isolated WKContentWorld
+                          └─ posts PageModel JSON (handler exists only in that world)
+PageModel (Swift, validated + sanitized)
+   ├── Reader lens
+   └── Outline lens
+```
+
+- **Extractor:** `Tvali/Resources/extractor.js` is one plain JavaScript file. It has an environment-agnostic core and a thin WebKit glue layer. It never modifies the page DOM.
+- **Model:** the PageModel holds only text, URLs, numbers and enums, and lenses never render page HTML. Allowed link schemes are `http`, `https` and `mailto`.
+- **Images:** Reader images load through an ephemeral `URLSession` with no cookies and no referrer.
+- **Interaction:** forms, media and widgets stay in the live page. Their Portal cards use **Reveal & Focus**: switch to the page, scroll to the element and focus it.
+
+The reasoning behind non-obvious choices is in [`docs/DECISIONS.md`](docs/DECISIONS.md). The smoke-test pages and their status are in [`docs/TEST-PAGES.md`](docs/TEST-PAGES.md).
+
+### Debug tools (Debug builds only)
+
+All of these live in the **Lens** menu:
+
+| Shortcut | Tool |
+|---|---|
+| ⌘⇧D | Page Model panel |
+| ⌘⇧E | re-extract |
+| ⌘⇧P | run the clipboard's JavaScript in the extractor world |
+| ⌥⌘⇧S | log lens and focus state |
+| ⌥⌘⇧C | copy the PageModel JSON |
+
+## License
+
+Apache-2.0. See [`LICENSE`](LICENSE).

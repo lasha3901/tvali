@@ -234,6 +234,64 @@ struct OutlineTests {
     }
 }
 
+@Suite("Observation log")
+@MainActor
+struct ObservationTests {
+
+    @Test("CSV has the sheet's header, TRUE/FALSE booleans, Georgian values and RFC 4180 quoting")
+    func csvFormat() {
+        let date = ISO8601DateFormatter().date(from: "2026-11-18T12:00:00Z")!
+        let entry = ObservationEntry(
+            date: date, url: "https://e.com/a,b", pageType: .docs,
+            openedLens: true, returnedToNative: true, returnReason: .contentMissing,
+            lensFailed: false, note: "said \"hi\"\nthen left"
+        )
+        let csv = ObservationCSV.csv([entry], timeZone: TimeZone(identifier: "UTC")!)
+        let lines = csv.components(separatedBy: "\r\n")
+        #expect(lines[0] == "თარიღი,URL,გვერდის ტიპი,გახსნა TB-ში,დაბრუნდა native-ზე,დაბრუნების მიზეზი,lens ჩავარდა,შენიშვნა")
+        #expect(lines[1] == "2026-11-18,\"https://e.com/a,b\",docs / რეფერენსი,TRUE,TRUE,კონტენტი აკლდა,FALSE,\"said \"\"hi\"\"\nthen left\"")
+        #expect(ObservationCSV.data([entry]).starts(with: [0xEF, 0xBB, 0xBF]))
+    }
+
+    @Test("Page type guesses from URL and classification")
+    func pageTypeGuess() {
+        let doc = Classification(kind: .document, confidence: 0.9, signals: [])
+        func guess(_ url: String, _ c: Classification? = nil) -> PageType {
+            PageTypeGuesser.guess(url: URL(string: url), classification: c)
+        }
+        #expect(guess("https://en.wikipedia.org/wiki/WebKit", doc) == .wiki)
+        #expect(guess("https://ka.wikipedia.org/wiki/თბილისი", doc) == .wiki)
+        #expect(guess("https://stackoverflow.com/questions/111102/x", doc) == .qa)
+        #expect(guess("https://github.com/apple/swift-argument-parser", doc) == .readme)
+        #expect(guess("https://github.com/apple/swift/releases", doc) == .spec)
+        #expect(guess("https://docs.python.org/3/library/pathlib.html", doc) == .docs)
+        #expect(guess("https://www.google.com/maps", Classification(kind: .application, confidence: 0.9, signals: [])) == .other)
+    }
+
+    @Test("Store appends updates and the last line per visit wins after reload")
+    func storeUpsertAndReload() throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tvali-test-\(UUID().uuidString)")
+            .appendingPathComponent("observations.jsonl")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+
+        let store = ObservationStore(fileURL: file)
+        let entry = ObservationEntry(url: "https://e.com", pageType: .docs)
+        store.save(entry)
+        store.update(entry.id) { $0.openedLens = true; $0.note = "ok" }
+        store.save(ObservationEntry(url: "https://f.com", pageType: .wiki))
+
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+        #expect(lines.count == 3)
+
+        let reloaded = ObservationStore(fileURL: file)
+        #expect(reloaded.entries.count == 2)
+        #expect(reloaded.entries[0].openedLens)
+        #expect(reloaded.entries[0].note == "ok")
+        #expect(reloaded.entries[1].url == "https://f.com")
+    }
+}
+
 @Suite("URL input")
 struct URLInputTests {
 

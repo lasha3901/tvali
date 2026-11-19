@@ -45,6 +45,21 @@ struct BrowserWindow: View {
                             .transition(.opacity)
                     }
                 }
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: Tokens.Spacing.s) {
+                        if let prompt = browser.failurePrompt {
+                            LensFailedPanel(prompt: prompt)
+                                .id(prompt.visitID)
+                                .transition(.opacity)
+                        } else if browser.returnPrompt != nil {
+                            ReturnReasonChip()
+                                .transition(.opacity)
+                        }
+                    }
+                    .padding(.bottom, Tokens.Spacing.l)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: browser.returnPrompt)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: browser.failurePrompt)
+                }
                 .overlay(alignment: .bottomTrailing) {
                     if browser.shouldHintReader {
                         ReaderHint()

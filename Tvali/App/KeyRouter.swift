@@ -26,6 +26,7 @@ nonisolated enum KeyAction: Equatable, Sendable {
     case activate      // Return (outline)
     case escape        // Esc
     case switchFocus   // Tab (outline ↔ content)
+    case chooseReason(Int) // 1–4 while the return-reason chip is visible
 }
 
 /// The key map. Edit here to rebind: keys are `charactersIgnoringModifiers`
@@ -42,6 +43,10 @@ nonisolated enum KeyMap {
         "o": .toggleOutline,
         "h": .collapse,
         "l": .expand,
+        "1": .chooseReason(0),
+        "2": .chooseReason(1),
+        "3": .chooseReason(2),
+        "4": .chooseReason(3),
     ]
 
     /// Non-character keys by key code.
@@ -112,7 +117,7 @@ final class KeyRouter {
         // Our own text fields (address bar) always get their keys. SwiftUI's
         // text field is not guaranteed to use an NSTextView field editor, so
         // check both the explicit flag and any text-input responder outside the page.
-        if browser.isAddressFieldFocused || isNativeTextInput(window.firstResponder, webView: browser.webView) {
+        if browser.isAddressFieldFocused || browser.isNoteFieldFocused || isNativeTextInput(window.firstResponder, webView: browser.webView) {
             pending = ""
             return false
         }

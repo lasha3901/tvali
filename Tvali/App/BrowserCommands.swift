@@ -14,6 +14,13 @@ struct BrowserCommands: Commands {
         // Single window: no "New Window".
         CommandGroup(replacing: .newItem) {}
 
+        CommandGroup(replacing: .importExport) {
+            Button("Export Observations as CSV…") {
+                browser.exportObservations()
+            }
+            .keyboardShortcut("e", modifiers: [.command, .option])
+        }
+
         CommandMenu("Navigate") {
             Button("Open Location…") {
                 browser.requestAddressFocus()
@@ -55,6 +62,11 @@ struct BrowserCommands: Commands {
                 browser.toggleOutline()
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
+
+            Button("Mark Lens Failed on This Page") {
+                browser.markLensFailed()
+            }
+            .keyboardShortcut("l", modifiers: [.command, .shift])
 
             Divider()
 

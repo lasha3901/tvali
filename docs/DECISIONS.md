@@ -75,3 +75,16 @@ One line each: decision — reason — date.
 | `⌘L`, `⌘R`, `⌘[`, `⌘]`, `⌘⇧R`, `⌘⇧O` | always (menu) | always | always |
 
 "(page)" = key passes through to the page. All single keys pass through while an editable page element or the address field has focus.
+
+## M5 — Observation log + CSV export
+
+- Log format: JSON Lines in the app container's Application Support, **append-only**; every change appends the full updated record and the last line per `id` wins on load. Cheap writes, no rewrite of the file, a crash loses at most the latest change; unreadable lines are skipped — 2026-11-18
+- Decoding of log lines is tolerant (missing fields default) so later schema additions don't invalidate old logs — 2026-11-18
+- A visit starts when the first PageModel of a new page arrives (http/https only). Same visit: revisions of the same document, a reload of the same host+path, in-page (SPA) URL changes that keep the path, and *any* in-page change on an `application` page (Google Maps rewrites the path on every pan — it produced three visits before this rule) — 2026-11-18
+- `openedLens` = Reader **or** Outline opened during the visit (both are lenses) — 2026-11-18
+- `returnedToNative` counts only user-initiated exits from the Reader (Esc, r, ⌘⇧R, chrome button). Automatic exits (navigation to an application page, failed load, new page) don't count. Reveal & Focus from a Portal counts as a return with reason "ფორმა / ინტერაქცია" (pre-filled, not prompted) — 2026-11-18
+- Return-reason chip: bottom-centre, keys 1–4 or click, × to dismiss, disappears after 12 s; number keys only act while the chip is visible, otherwise they go to the page — §10 "non-blocking, ignorable" — 2026-11-18
+- ⌘⇧L sets `lensFailed` immediately and opens a small non-modal panel (note + page-type picker; Return saves, Esc skips). Choosing a page type marks it as edited so later auto-guesses don't overwrite it — "pageType … editable later" — 2026-11-18
+- Page type guess: URL rules first (wiki, Q&A sites, GitHub/GitLab repo roots → README, changelog/release/RFC/spec paths, blog hosts/paths, JSON-LD BlogPosting/NewsArticle), else `document` → "docs / რეფერენსი", else "სხვა" — 2026-11-18
+- CSV: exact column order of the tracking sheet, values in Georgian, `TRUE`/`FALSE`, date as `YYYY-MM-DD` (local time), RFC 4180 quoting, CRLF line ends, UTF-8 **with BOM** so Excel/Numbers detect Georgian correctly (Google Sheets ignores the BOM) — 2026-11-18
+- Export uses `NSSavePanel`; the sandbox setting `ENABLE_USER_SELECTED_FILES` was raised from `readonly` to `readwrite` for that — 2026-11-18
