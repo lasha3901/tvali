@@ -373,6 +373,80 @@ struct ThemeStoreTests {
     }
 }
 
+@Suite("Syntax highlighting")
+struct SyntaxHighlighterTests {
+
+    private func kinds(_ code: String, _ lang: String) -> [(String, SyntaxKind)] {
+        SyntaxHighlighter.tokens(code, spec: SyntaxHighlighter.spec(for: lang)!)
+            .filter { !$0.0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private func kind(of text: String, in tokens: [(String, SyntaxKind)]) -> SyntaxKind? {
+        tokens.first { $0.0.contains(text) }?.1
+    }
+
+    @Test("Swift: keywords, strings, numbers, comments, types, calls, attributes")
+    func swift() {
+        let t = kinds("@main let names = [\"Chris\", \"Alex\"] // note\nfunc f(_ x: Int) -> Bool { return x > 1 }\nlet y = value!.count", "swift")
+        #expect(kind(of: "@main", in: t) == .attribute)
+        #expect(kind(of: "let", in: t) == .keyword)
+        #expect(kind(of: "\"Chris\"", in: t) == .string)
+        #expect(kind(of: "// note", in: t) == .comment)
+        #expect(kind(of: "Int", in: t) == .type)
+        #expect(kind(of: "1", in: t) == .number)
+        #expect(kind(of: "value", in: t) == .plain)   // force unwrap is not a macro call
+    }
+
+    @Test("Shell prompts and variables, Python prompts, JSON keys, Rust macros, diff lines")
+    func otherLanguages() {
+        let sh = kinds("$ export PATH=$HOME/bin # add\n$ npm add -D vitepress", "sh")
+        #expect(sh.first?.1 == .prompt)
+        #expect(kind(of: "$HOME", in: sh) == .variable)
+        #expect(kind(of: "# add", in: sh) == .comment)
+
+        let py = kinds(">>> p = Path('.')\n>>> p.exists()", "python3")
+        #expect(py.first?.1 == .prompt)
+        #expect(kind(of: "'.'", in: py) == .string)
+        #expect(kind(of: "Path", in: py) == .function)
+
+        let json = kinds("{ \"name\": \"tvali\", \"ok\": true, \"n\": 3 }", "json")
+        #expect(kind(of: "\"name\"", in: json) == .attribute)
+        #expect(kind(of: "\"tvali\"", in: json) == .string)
+        #expect(kind(of: "true", in: json) == .keyword)
+
+        let rust = kinds("fn main() { println!(\"{}\", s); let r: &'a str; }", "rust")
+        #expect(kind(of: "println", in: rust) == .function)
+        #expect(kind(of: "fn", in: rust) == .keyword)
+
+        let diff = kinds("@@ -1 +1 @@\n-old\n+new", "diff")
+        #expect(kind(of: "-old", in: diff) == .deleted)
+        #expect(kind(of: "+new", in: diff) == .inserted)
+    }
+
+    @Test("Unknown or missing languages stay plain — no guessing")
+    func noGuessing() {
+        #expect(SyntaxHighlighter.spec(for: nil) == nil)
+        #expect(SyntaxHighlighter.spec(for: "brainfuck") == nil)
+    }
+
+    @Test("Syntax colors meet AA on each style's code background", arguments: Theme.all)
+    func syntaxContrast(theme: Theme) {
+        func luminance(_ color: Color) -> Double {
+            let r = color.resolve(in: EnvironmentValues())
+            return 0.2126 * Double(r.linearRed) + 0.7152 * Double(r.linearGreen) + 0.0722 * Double(r.linearBlue)
+        }
+        let bg = luminance(theme.codeBackground)
+        let p = theme.syntax
+        for (name, color) in [("keyword", p.keyword), ("string", p.string), ("number", p.number), ("comment", p.comment),
+                              ("type", p.type), ("function", p.function), ("attribute", p.attribute),
+                              ("variable", p.variable), ("inserted", p.inserted), ("deleted", p.deleted)] {
+            let l = luminance(color)
+            let ratio = (max(l, bg) + 0.05) / (min(l, bg) + 0.05)
+            #expect(ratio >= 4.5, "\(theme.name) \(name): \(ratio)")
+        }
+    }
+}
+
 @Suite("URL input")
 struct URLInputTests {
 

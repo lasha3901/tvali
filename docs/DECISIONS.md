@@ -106,3 +106,11 @@ One line each: decision — reason — date.
 - The Reader subtree sets its own `colorScheme` from the Reader style (scroll bars, progress views, selection); the window and the live web page follow the App style — 2026-11-20
 - Portal buttons inside the Reader use a Reader-styled button (`LensButtonStyle`) so a dark chrome button never lands on a light Reader page — 2026-11-20
 - Settings keys: `style.chrome`, `style.reader`, `style.readerFollowsApp`; the old single `theme` key migrates to both slots. The JSONL log records `theme` (App) and `readerTheme` per visit — 2026-11-20
+
+## Syntax highlighting (2026-11-20)
+
+- Built-in, no dependency (§7.1 allows "a tiny built-in highlighter"): one small lexer (`SyntaxHighlighter.swift`) configured per language family — Swift, JS/TS, Python (incl. `>>>` prompts), Rust (incl. `name!` macros), Go, C/C++/ObjC/C#/Java, Kotlin, Ruby, shell (prompts, `$VARS`), JSON (keys), YAML, TOML/INI, CSS, HTML/XML (tags/attributes), SQL, diff — 2026-11-20
+- Token kinds: keyword, string, number, comment, type (capitalised identifiers), function (identifier before `(`), attribute (`@main`, `#[derive]`, JSON/YAML keys, markup attributes), variable, prompt, inserted/deleted — 2026-11-20
+- **No guessing:** only the language the extractor found (from classes/data attributes) is used; unknown or missing → plain text. Blocks over 30 000 characters stay plain — 2026-11-20
+- Each style has its own palette, part of `Theme`: Modern (Tokyo-Night-like), Minimal (near-monochrome, keywords carried by weight), Terminal (bright ANSI hues, bold keywords, upright comments), Paper (soft ink tones, dark enough for the light ground). The Reader style's palette is used, so it follows the Reader slot — 2026-11-20
+- Every syntax color is unit-tested for WCAG AA (≥ 4.5:1) against its style's code background (Paper's diff green failed at 4.3 and was darkened) — 2026-11-20

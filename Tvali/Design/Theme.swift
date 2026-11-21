@@ -58,6 +58,8 @@ nonisolated struct Theme: Identifiable, Equatable, Sendable {
     let linkUnderline: Bool
     /// Soft phosphor glow on Reader text.
     let glow: Bool
+    /// Code highlighting colors in this style.
+    let syntax: SyntaxPalette
 }
 
 // MARK: - The themes
@@ -100,7 +102,15 @@ nonisolated extension Theme {
         bulletMarker: "•",
         bracketLabels: false,
         linkUnderline: false,
-        glow: false
+        glow: false,
+        // Tokyo-Night-like: clear hues on a calm dark ground.
+        syntax: SyntaxPalette(
+            keyword: Color(hex: 0xBB9AF7), string: Color(hex: 0x9ECE6A), number: Color(hex: 0xFF9E64),
+            comment: Color(hex: 0x8790A4), type: Color(hex: 0x7DCFFF), function: Color(hex: 0x82AAFF),
+            attribute: Color(hex: 0xE0AF68), variable: Color(hex: 0x73DACA),
+            inserted: Color(hex: 0x9ECE6A), deleted: Color(hex: 0xF7768E),
+            keywordWeight: .regular, italicComments: true
+        )
     )
 
     /// Almost monochrome: no color, few lines, a book-like serif.
@@ -133,7 +143,15 @@ nonisolated extension Theme {
         bulletMarker: "–",
         bracketLabels: false,
         linkUnderline: true,
-        glow: false
+        glow: false,
+        // Nearly monochrome: weight and a warm grey carry the structure.
+        syntax: SyntaxPalette(
+            keyword: Color(hex: 0xF2F2F2), string: Color(hex: 0xC9BF9F), number: Color(hex: 0xD9D9D9),
+            comment: Color(hex: 0x8A8A8A), type: Color(hex: 0xE3E3E3), function: Color(hex: 0xD2D2D2),
+            attribute: Color(hex: 0xB8B8B8), variable: Color(hex: 0xC9BF9F),
+            inserted: Color(hex: 0xA9C4A4), deleted: Color(hex: 0xD99A93),
+            keywordWeight: .semibold, italicComments: true
+        )
     )
 
     /// Old phosphor terminal: green on black, everything monospaced,
@@ -167,7 +185,15 @@ nonisolated extension Theme {
         bulletMarker: "*",
         bracketLabels: true,
         linkUnderline: true,
-        glow: true
+        glow: true,
+        // Bright ANSI colors, bold keywords, upright comments — like a real terminal.
+        syntax: SyntaxPalette(
+            keyword: Color(hex: 0xFF79F0), string: Color(hex: 0xFFF35C), number: Color(hex: 0x5CF2FF),
+            comment: Color(hex: 0x4E9A5E), type: Color(hex: 0x7CFFB2), function: Color(hex: 0x8AB4FF),
+            attribute: Color(hex: 0xFFA64D), variable: Color(hex: 0x5CF2FF),
+            inserted: Color(hex: 0x5CFF7A), deleted: Color(hex: 0xFF6B5E),
+            keywordWeight: .bold, italicComments: false
+        )
     )
 
     /// Light, warm paper with a rust accent and serif text.
@@ -200,7 +226,15 @@ nonisolated extension Theme {
         bulletMarker: "•",
         bracketLabels: false,
         linkUnderline: false,
-        glow: false
+        glow: false,
+        // Soft, ink-like hues; dark enough for AA on the paper ground.
+        syntax: SyntaxPalette(
+            keyword: Color(hex: 0x8E4585), string: Color(hex: 0x46703A), number: Color(hex: 0x9E4C1A),
+            comment: Color(hex: 0x6F675B), type: Color(hex: 0x2A6584), function: Color(hex: 0x3D5A99),
+            attribute: Color(hex: 0x8A5C00), variable: Color(hex: 0x9E4C1A),
+            inserted: Color(hex: 0x336B33), deleted: Color(hex: 0xB3261E),
+            keywordWeight: .regular, italicComments: true
+        )
     )
 }
 

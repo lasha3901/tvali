@@ -79,6 +79,8 @@ The **App** style and the **Reader** style can differ. For example, the Terminal
 
 Both choices are remembered. Code is monospaced in every style, and all styles meet WCAG AA contrast.
 
+Reader code blocks are **syntax-highlighted** in the Reader style's own palette. Terminal uses bright ANSI colors, Paper uses soft ink tones, and Minimal is almost monochrome. Highlighting covers about 15 languages. A language is only used when the page declares it. Otherwise the code stays plain.
+
 ## Observation log
 
 The app keeps a **local-only** log of page visits to support evaluating the spike. Nothing is sent anywhere.

@@ -195,9 +195,7 @@ struct CodeBlockView: View {
             .padding(.vertical, ReaderTokens.Spacing.s)
 
             ScrollView(.horizontal, showsIndicators: true) {
-                Text(code.text)
-                    .font(ReaderTokens.Typography.code(ReaderTokens.Reader.codeSize))
-                    .foregroundStyle(ReaderTokens.Colors.textPrimary)
+                Text(highlighted)
                     .lineSpacing(3)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: true)
@@ -212,6 +210,19 @@ struct CodeBlockView: View {
         .overlay(
             RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
                 .strokeBorder(ReaderTokens.Colors.border, lineWidth: 1)
+        )
+    }
+
+    /// Syntax-colored text in the Reader style's palette (plain when the language is unknown).
+    private var highlighted: AttributedString {
+        let size = ReaderTokens.Reader.codeSize
+        return SyntaxHighlighter.attributed(
+            code.text,
+            language: code.lang,
+            palette: ReaderTokens.theme.syntax,
+            font: ReaderTokens.Typography.code(size),
+            boldFont: ReaderTokens.Typography.code(size, weight: ReaderTokens.theme.syntax.keywordWeight),
+            plainColor: ReaderTokens.Colors.textPrimary
         )
     }
 
