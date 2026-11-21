@@ -41,3 +41,42 @@ Smoke-test set for the Lens spike. Status columns are filled in as milestones la
 - Apple docs (DocC topic groups) render as long runs of short paragraphs rather than a structured list.
 - Wikipedia infobox image cells are mostly empty (images inside layout cells are dropped).
 - Live "Reader ↔ native" switching was exercised via keyboard automation; visual check was done on previews, not the live window.
+
+## Popular sites (planned — see `PLAN-CONTENT-KINDS.md`)
+
+Not tested yet. Phase 0 captures a PageModel for each and records what breaks. URLs are examples; any page of the same kind works.
+
+| # | Kind | Site | Example URL | What to check |
+|---|---|---|---|---|
+| P1 | video | YouTube | https://www.youtube.com/watch?v=dQw4w9WgXcQ | VideoObject / og:video, title, channel, chapters, description, transcript in DOM? |
+| P2 | video | Vimeo | https://vimeo.com/76979871 | embed URL, direct sources? |
+| P3 | video | TED | https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity | transcript page |
+| P4 | video | news clip (BBC) | https://www.bbc.com/news/videos | video inside an article |
+| P5 | video | course (Apple WWDC) | https://developer.apple.com/videos/play/wwdc2024/10144/ | chapters, transcript, code snippets |
+| P6 | audio | podcast episode | https://podcasts.apple.com/ (any episode) | AudioObject, notes, chapters |
+| P7 | feed | Facebook | https://www.facebook.com/ (logged in) | role=feed/article, infinite scroll, "See more" |
+| P8 | feed | X / Twitter | https://x.com/ (any profile) | article items, threads, login wall |
+| P9 | feed | LinkedIn | https://www.linkedin.com/feed/ | feed items, "…see more" |
+| P10 | feed | Mastodon | https://mastodon.social/explore | role=feed, standard markup |
+| P11 | discussion | Reddit | https://www.reddit.com/r/swift/ (any thread) | nested comments, collapse |
+| P12 | discussion | Hacker News | https://news.ycombinator.com/item?id=1 | table-based nesting |
+| P13 | discussion | Discourse | https://forums.swift.org/ (any topic) | DiscussionForumPosting |
+| P14 | discussion | GitHub issue | https://github.com/apple/swift/issues (any) | timeline, code in comments |
+| P15 | news | BBC | https://www.bbc.com/news | NewsArticle, live pages |
+| P16 | news | Reuters | https://www.reuters.com/ (any article) | paywall/cookie banner |
+| P17 | news (ka) | Interpressnews | https://www.interpressnews.ge/ka/ | Georgian, ads density |
+| P18 | news (ka) | Civil.ge | https://civil.ge/ka/ | Georgian + English |
+| P19 | news (ka) | Netgazeti | https://netgazeti.ge/ | Georgian |
+| P20 | blog | Medium | https://medium.com/ (any article) | membership wall, claps |
+| P21 | blog | Substack | https://substack.com/ (any post) | newsletter layout |
+| P22 | product | Amazon | https://www.amazon.com/ (any product) | Product/Offer, price, specs, gallery |
+| P23 | product | eBay | https://www.ebay.com/ (any item) | listing details |
+| P24 | product (ka) | MyHome.ge | https://www.myhome.ge/ (any listing) | Georgian classifieds, specs |
+| P25 | product (ka) | SS.ge | https://ss.ge/ (any listing) | Georgian classifieds |
+| P26 | recipe | AllRecipes | https://www.allrecipes.com/ (any recipe) | Recipe JSON-LD: ingredients, steps |
+| P27 | search | Google | https://www.google.com/search?q=swift+closures | result list |
+| P28 | search | DuckDuckGo | https://duckduckgo.com/?q=swift+closures | result list (already seen as `listing`) |
+| P29 | gallery | Unsplash | https://unsplash.com/ | image grid |
+| P30 | gallery | Pinterest | https://www.pinterest.com/ | masonry grid, login wall |
+| P31 | gov (ka) | My.gov.ge | https://my.gov.ge/ | forms → should stay native |
+| P32 | application | Gmail / Google Docs | https://mail.google.com/ | must stay native (negative controls) |
