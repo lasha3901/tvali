@@ -9,19 +9,19 @@
 import SwiftUI
 
 nonisolated struct InlineStyle: Sendable {
-    var size: CGFloat = Tokens.Reader.proseSize
+    var size: CGFloat = ReaderTokens.Reader.proseSize
     var weight: Font.Weight = .regular
     var italic = false
     var mono = false
-    var color: Color = Tokens.Colors.textPrimary
+    var color: Color = ReaderTokens.Colors.textPrimary
 
     // Computed, not stored: sizes and colors follow the active theme.
     static var prose: InlineStyle { InlineStyle() }
-    static var small: InlineStyle { InlineStyle(size: Tokens.Reader.smallSize, color: Tokens.Colors.textSecondary) }
-    static var caption: InlineStyle { InlineStyle(size: Tokens.Reader.smallSize, italic: true, color: Tokens.Colors.textMuted) }
+    static var small: InlineStyle { InlineStyle(size: ReaderTokens.Reader.smallSize, color: ReaderTokens.Colors.textSecondary) }
+    static var caption: InlineStyle { InlineStyle(size: ReaderTokens.Reader.smallSize, italic: true, color: ReaderTokens.Colors.textMuted) }
 
     static func heading(level: Int) -> InlineStyle {
-        InlineStyle(size: Tokens.Reader.headingSize(level: level), weight: level <= 2 ? .semibold : .medium)
+        InlineStyle(size: ReaderTokens.Reader.headingSize(level: level), weight: level <= 2 ? .semibold : .medium)
     }
 }
 
@@ -52,18 +52,18 @@ nonisolated enum InlineRenderer {
                 var nested = style
                 nested.mono = true
                 var piece = run(text, style: nested)
-                piece.backgroundColor = Tokens.Colors.codeBackground
+                piece.backgroundColor = ReaderTokens.Colors.codeBackground
                 result.append(piece)
             case .keyboard(let text):
                 var nested = style
                 nested.mono = true
                 var piece = run(text, style: nested)
-                piece.backgroundColor = Tokens.Colors.surface3
+                piece.backgroundColor = ReaderTokens.Colors.surface3
                 result.append(piece)
             case .link(let link):
                 var piece = run(link.text, style: style)
-                piece.foregroundColor = Tokens.Colors.accent
-                if Tokens.theme.linkUnderline {
+                piece.foregroundColor = ReaderTokens.Colors.accent
+                if ReaderTokens.theme.linkUnderline {
                     piece.underlineStyle = .single
                 }
                 if let url = URL(string: link.url) {
@@ -77,10 +77,10 @@ nonisolated enum InlineRenderer {
     private static func run(_ text: String, style: InlineStyle) -> AttributedString {
         var piece = AttributedString(text)
         // Inline code shrinks a little next to proportional text, not next to mono text.
-        let codeScale: CGFloat = Tokens.theme.proseDesign == .monospaced ? 1 : 0.86
+        let codeScale: CGFloat = ReaderTokens.theme.proseDesign == .monospaced ? 1 : 0.86
         var font: Font = style.mono
-            ? Tokens.Typography.code(style.size * codeScale, weight: style.weight)
-            : Tokens.Typography.prose(style.size, weight: style.weight)
+            ? ReaderTokens.Typography.code(style.size * codeScale, weight: style.weight)
+            : ReaderTokens.Typography.prose(style.size, weight: style.weight)
         if style.italic { font = font.italic() }
         piece.font = font
         piece.foregroundColor = style.color

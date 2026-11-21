@@ -206,31 +206,84 @@ nonisolated extension Theme {
 
 // MARK: - Store
 
-/// The current theme, persisted in UserDefaults. Read from any isolation
-/// (Tokens are nonisolated); written only from the main thread.
+/// The current styles, persisted in UserDefaults. Two slots: the app chrome
+/// and the Reader. By default the Reader follows the app style.
+/// Read from any isolation (Tokens are nonisolated); written only from the main thread.
 @Observable
 nonisolated final class ThemeStore: @unchecked Sendable {
 
-    static let shared = ThemeStore()
+    static let shared = ThemeStore(defaults: .standard)
 
-    private static let defaultsKey = "theme"
-
-    private(set) var theme: Theme
-
-    private init() {
-        let stored = UserDefaults.standard.string(forKey: Self.defaultsKey).flatMap(Theme.ID.init(rawValue:))
-        theme = Theme.with(stored ?? .modern)
+    private enum Key {
+        static let chrome = "style.chrome"
+        static let reader = "style.reader"
+        static let linked = "style.readerFollowsApp"
+        static let legacy = "theme"
     }
 
-    func select(_ id: Theme.ID) {
-        guard id != theme.id else { return }
-        theme = Theme.with(id)
-        UserDefaults.standard.set(id.rawValue, forKey: Self.defaultsKey)
+    @ObservationIgnored private let defaults: UserDefaults
+
+    private(set) var chromeTheme: Theme
+    private(set) var readerTheme: Theme
+    /// When true, choosing an app style also sets the Reader style.
+    private(set) var readerFollowsApp: Bool
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        func stored(_ key: String) -> Theme.ID? {
+            defaults.string(forKey: key).flatMap(Theme.ID.init(rawValue:))
+        }
+        // Migrate the single-style setting from before the split.
+        let chrome = stored(Key.chrome) ?? stored(Key.legacy) ?? .modern
+        let follows = defaults.object(forKey: Key.linked) as? Bool ?? true
+        chromeTheme = Theme.with(chrome)
+        readerFollowsApp = follows
+        readerTheme = Theme.with(follows ? chrome : (stored(Key.reader) ?? chrome))
     }
 
+    /// Kept for code that only needs "the" style: the chrome style.
+    var theme: Theme { chromeTheme }
+
+    // MARK: Changes
+
+    func selectChrome(_ id: Theme.ID) {
+        if id != chromeTheme.id {
+            chromeTheme = Theme.with(id)
+            defaults.set(id.rawValue, forKey: Key.chrome)
+        }
+        if readerFollowsApp { setReader(id) }
+    }
+
+    /// Picking a Reader style explicitly unlinks it, unless it matches the app style.
+    func selectReader(_ id: Theme.ID) {
+        setReader(id)
+        setFollows(id == chromeTheme.id && readerFollowsApp)
+    }
+
+    func setReaderFollowsApp(_ follows: Bool) {
+        setFollows(follows)
+        if follows { setReader(chromeTheme.id) }
+    }
+
+    /// ⌃⌘T: next app style.
     func selectNext() {
         let ids = Theme.ID.allCases
-        let index = ids.firstIndex(of: theme.id) ?? 0
-        select(ids[(index + 1) % ids.count])
+        let index = ids.firstIndex(of: chromeTheme.id) ?? 0
+        selectChrome(ids[(index + 1) % ids.count])
+    }
+
+    /// Kept for callers from before the split: sets the app style.
+    func select(_ id: Theme.ID) { selectChrome(id) }
+
+    private func setReader(_ id: Theme.ID) {
+        guard id != readerTheme.id else { return }
+        readerTheme = Theme.with(id)
+        defaults.set(id.rawValue, forKey: Key.reader)
+    }
+
+    private func setFollows(_ follows: Bool) {
+        guard follows != readerFollowsApp else { return }
+        readerFollowsApp = follows
+        defaults.set(follows, forKey: Key.linked)
     }
 }

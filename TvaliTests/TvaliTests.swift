@@ -323,6 +323,56 @@ struct ThemeTests {
     }
 }
 
+@Suite("Style slots")
+struct ThemeStoreTests {
+
+    private func freshDefaults() -> UserDefaults {
+        let name = "tvali-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    @Test("Reader follows the app style by default")
+    func followsByDefault() {
+        let store = ThemeStore(defaults: freshDefaults())
+        #expect(store.readerFollowsApp)
+        store.selectChrome(.terminal)
+        #expect(store.chromeTheme.id == .terminal)
+        #expect(store.readerTheme.id == .terminal)
+    }
+
+    @Test("Choosing a Reader style unlinks it; re-linking copies the app style")
+    func unlinkAndRelink() {
+        let store = ThemeStore(defaults: freshDefaults())
+        store.selectChrome(.terminal)
+        store.selectReader(.paper)
+        #expect(!store.readerFollowsApp)
+        store.selectChrome(.minimal)
+        #expect(store.readerTheme.id == .paper)
+        store.setReaderFollowsApp(true)
+        #expect(store.readerTheme.id == .minimal)
+    }
+
+    @Test("Both slots persist, and the old single-style key migrates")
+    func persistenceAndMigration() {
+        let defaults = freshDefaults()
+        let first = ThemeStore(defaults: defaults)
+        first.selectChrome(.terminal)
+        first.selectReader(.paper)
+        let second = ThemeStore(defaults: defaults)
+        #expect(second.chromeTheme.id == .terminal)
+        #expect(second.readerTheme.id == .paper)
+        #expect(!second.readerFollowsApp)
+
+        let legacy = freshDefaults()
+        legacy.set("minimal", forKey: "theme")
+        let migrated = ThemeStore(defaults: legacy)
+        #expect(migrated.chromeTheme.id == .minimal)
+        #expect(migrated.readerTheme.id == .minimal)
+    }
+}
+
 @Suite("URL input")
 struct URLInputTests {
 

@@ -12,7 +12,7 @@ import SwiftUI
 /// quotes, callouts, list items and definitions.
 struct BlockListView: View {
     let blocks: [Block]
-    var spacing: CGFloat = Tokens.Spacing.l
+    var spacing: CGFloat = ReaderTokens.Spacing.l
 
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) {
@@ -49,9 +49,9 @@ struct BlockView: View {
             DefinitionView(items: items)
         case .divider:
             Rectangle()
-                .fill(Tokens.Colors.border)
+                .fill(ReaderTokens.Colors.border)
                 .frame(height: 1)
-                .padding(.vertical, Tokens.Spacing.s)
+                .padding(.vertical, ReaderTokens.Spacing.s)
         case .portal(let portal):
             PortalCard(portal: portal)
         }
@@ -67,7 +67,7 @@ struct ProseText: View {
 
     var body: some View {
         Text(InlineRenderer.attributedString(inlines, style: style))
-            .lineSpacing(Tokens.Reader.proseLineSpacing)
+            .lineSpacing(ReaderTokens.Reader.proseLineSpacing)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,10 +82,10 @@ struct HeadingView: View {
     private var text: AttributedString {
         let style = InlineStyle.heading(level: heading.level)
         var result = AttributedString()
-        if Tokens.theme.headingMarkers {
+        if ReaderTokens.theme.headingMarkers {
             var marker = AttributedString(String(repeating: "#", count: heading.level) + " ")
-            marker.font = Tokens.Typography.prose(style.size, weight: style.weight)
-            marker.foregroundColor = Tokens.Colors.textMuted
+            marker.font = ReaderTokens.Typography.prose(style.size, weight: style.weight)
+            marker.foregroundColor = ReaderTokens.Colors.textMuted
             result.append(marker)
         }
         result.append(InlineRenderer.attributedString(heading.inlines, style: style))
@@ -98,7 +98,7 @@ struct HeadingView: View {
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, Tokens.Reader.headingTopPadding(level: heading.level))
+            .padding(.top, ReaderTokens.Reader.headingTopPadding(level: heading.level))
             .id(ReaderID.heading(heading.ref))
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.frame(in: .scrollView).minY
@@ -133,26 +133,26 @@ struct ListBlockView: View {
     let list: ListBlock
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
+        VStack(alignment: .leading, spacing: ReaderTokens.Spacing.s) {
             ForEach(Array(list.items.enumerated()), id: \.offset) { index, item in
-                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.m) {
+                HStack(alignment: .firstTextBaseline, spacing: ReaderTokens.Spacing.m) {
                     Text(marker(for: index))
-                        .font(Tokens.Typography.code(13))
-                        .foregroundStyle(Tokens.Colors.textMuted)
+                        .font(ReaderTokens.Typography.code(13))
+                        .foregroundStyle(ReaderTokens.Colors.textMuted)
                         .frame(minWidth: 22, alignment: .trailing)
                         .accessibilityHidden(true)
-                    BlockListView(blocks: item, spacing: Tokens.Spacing.s)
+                    BlockListView(blocks: item, spacing: ReaderTokens.Spacing.s)
                 }
             }
         }
-        .padding(.leading, Tokens.Spacing.xs)
+        .padding(.leading, ReaderTokens.Spacing.xs)
     }
 
     private func marker(for index: Int) -> String {
         if list.ordered {
             return "\((list.start ?? 1) + index)."
         }
-        return Tokens.theme.bulletMarker
+        return ReaderTokens.theme.bulletMarker
     }
 }
 
@@ -164,54 +164,54 @@ struct CodeBlockView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Tokens.Spacing.s) {
+            HStack(spacing: ReaderTokens.Spacing.s) {
                 if let lang = code.lang {
                     Text(lang)
-                        .font(Tokens.Typography.chromeSmall)
-                        .foregroundStyle(Tokens.Colors.textMuted)
+                        .font(ReaderTokens.Typography.chromeSmall)
+                        .foregroundStyle(ReaderTokens.Colors.textMuted)
                 }
                 if code.truncated == true {
                     Text("truncated")
-                        .font(Tokens.Typography.chromeSmall)
-                        .foregroundStyle(Tokens.Colors.danger)
+                        .font(ReaderTokens.Typography.chromeSmall)
+                        .foregroundStyle(ReaderTokens.Colors.danger)
                 }
                 Spacer()
                 Button {
                     copy()
                 } label: {
-                    HStack(spacing: Tokens.Spacing.xs) {
+                    HStack(spacing: ReaderTokens.Spacing.xs) {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc")
                         Text(copied ? "Copied" : "Copy")
                     }
-                    .font(Tokens.Typography.chromeSmall)
-                    .foregroundStyle(copied ? Tokens.Colors.accent : Tokens.Colors.textSecondary)
+                    .font(ReaderTokens.Typography.chromeSmall)
+                    .foregroundStyle(copied ? ReaderTokens.Colors.accent : ReaderTokens.Colors.textSecondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Copy code")
                 .accessibilityLabel(copied ? "Copied" : "Copy code")
             }
-            .padding(.horizontal, Tokens.Spacing.m)
-            .padding(.vertical, Tokens.Spacing.s)
+            .padding(.horizontal, ReaderTokens.Spacing.m)
+            .padding(.vertical, ReaderTokens.Spacing.s)
 
             ScrollView(.horizontal, showsIndicators: true) {
                 Text(code.text)
-                    .font(Tokens.Typography.code(Tokens.Reader.codeSize))
-                    .foregroundStyle(Tokens.Colors.textPrimary)
+                    .font(ReaderTokens.Typography.code(ReaderTokens.Reader.codeSize))
+                    .foregroundStyle(ReaderTokens.Colors.textPrimary)
                     .lineSpacing(3)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, Tokens.Spacing.m)
-                    .padding(.bottom, Tokens.Spacing.m)
+                    .padding(.horizontal, ReaderTokens.Spacing.m)
+                    .padding(.bottom, ReaderTokens.Spacing.m)
             }
         }
         .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.medium)
-                .fill(Tokens.Colors.codeBackground)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
+                .fill(ReaderTokens.Colors.codeBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.medium)
-                .strokeBorder(Tokens.Colors.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
+                .strokeBorder(ReaderTokens.Colors.border, lineWidth: 1)
         )
     }
 
@@ -233,13 +233,13 @@ struct QuoteView: View {
     let blocks: [Block]
 
     var body: some View {
-        HStack(alignment: .top, spacing: Tokens.Spacing.l) {
-            RoundedRectangle(cornerRadius: min(1.5, Tokens.Radius.small))
-                .fill(Tokens.Colors.textMuted.opacity(0.6))
+        HStack(alignment: .top, spacing: ReaderTokens.Spacing.l) {
+            RoundedRectangle(cornerRadius: min(1.5, ReaderTokens.Radius.small))
+                .fill(ReaderTokens.Colors.textMuted.opacity(0.6))
                 .frame(width: 3)
-            BlockListView(blocks: blocks, spacing: Tokens.Spacing.m)
+            BlockListView(blocks: blocks, spacing: ReaderTokens.Spacing.m)
         }
-        .padding(.vertical, Tokens.Spacing.xs)
+        .padding(.vertical, ReaderTokens.Spacing.xs)
     }
 }
 
@@ -247,28 +247,28 @@ struct CalloutView: View {
     let callout: CalloutBlock
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
+        VStack(alignment: .leading, spacing: ReaderTokens.Spacing.s) {
             Text(label)
-                .font(Tokens.Typography.mono(11, weight: .semibold))
+                .font(ReaderTokens.Typography.mono(11, weight: .semibold))
                 .foregroundStyle(tint)
                 .accessibilityLabel("\(label) callout")
-            BlockListView(blocks: callout.blocks, spacing: Tokens.Spacing.m)
+            BlockListView(blocks: callout.blocks, spacing: ReaderTokens.Spacing.m)
         }
-        .padding(Tokens.Spacing.l)
+        .padding(ReaderTokens.Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.medium)
-                .fill(Tokens.Colors.surface1)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
+                .fill(ReaderTokens.Colors.surface1)
         )
         .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: Tokens.Radius.medium)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
                 .fill(tint)
                 .frame(width: 3)
-                .padding(.vertical, Tokens.Spacing.s)
+                .padding(.vertical, ReaderTokens.Spacing.s)
         }
         .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.medium)
-                .strokeBorder(Tokens.Colors.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
+                .strokeBorder(ReaderTokens.Colors.border, lineWidth: 1)
         )
     }
 
@@ -279,15 +279,15 @@ struct CalloutView: View {
         case .tip: "TIP"
         case .danger: "DANGER"
         }
-        return Tokens.theme.bracketLabels ? "[\(word)]" : word
+        return ReaderTokens.theme.bracketLabels ? "[\(word)]" : word
     }
 
     private var tint: Color {
         switch callout.variant {
-        case .note: Tokens.Colors.accent
-        case .warning: Tokens.Colors.warning
-        case .tip: Tokens.Colors.tip
-        case .danger: Tokens.Colors.danger
+        case .note: ReaderTokens.Colors.accent
+        case .warning: ReaderTokens.Colors.warning
+        case .tip: ReaderTokens.Colors.tip
+        case .danger: ReaderTokens.Colors.danger
         }
     }
 }
@@ -304,14 +304,14 @@ struct DefinitionView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.m) {
+        VStack(alignment: .leading, spacing: ReaderTokens.Spacing.m) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
+                VStack(alignment: .leading, spacing: ReaderTokens.Spacing.xs) {
                     if !item.term.isEmpty {
                         ProseText(inlines: item.term, style: Self.termStyle)
                     }
-                    BlockListView(blocks: item.details, spacing: Tokens.Spacing.s)
-                        .padding(.leading, Tokens.Spacing.xl)
+                    BlockListView(blocks: item.details, spacing: ReaderTokens.Spacing.s)
+                        .padding(.leading, ReaderTokens.Spacing.xl)
                 }
             }
         }
@@ -351,10 +351,10 @@ struct TableBlockView: View {
         }
         // Average glyph width: monospaced fonts are ~0.6 em, proportional ~0.52 em;
         // +12 % leaves room for bold header text.
-        let size = Tokens.Reader.smallSize
-        let glyph = size * (Tokens.theme.proseDesign == .monospaced ? 0.62 : 0.52) * 1.12
+        let size = ReaderTokens.Reader.smallSize
+        let glyph = size * (ReaderTokens.theme.proseDesign == .monospaced ? 0.62 : 0.52) * 1.12
         return longest.map { chars in
-            let estimated = CGFloat(chars) * glyph + Tokens.Spacing.m * 2 + 4
+            let estimated = CGFloat(chars) * glyph + ReaderTokens.Spacing.m * 2 + 4
             return min(340, max(72, estimated))
         }
     }
@@ -362,29 +362,29 @@ struct TableBlockView: View {
     var body: some View {
         let rows = allRows
         let widths = columnWidths(for: rows)
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
+        VStack(alignment: .leading, spacing: ReaderTokens.Spacing.s) {
             if let caption = table.caption {
                 Text(caption)
-                    .font(Tokens.Typography.prose(Tokens.Reader.smallSize, weight: .medium))
-                    .foregroundStyle(Tokens.Colors.textSecondary)
+                    .font(ReaderTokens.Typography.prose(ReaderTokens.Reader.smallSize, weight: .medium))
+                    .foregroundStyle(ReaderTokens.Colors.textSecondary)
             }
             ScrollView(.horizontal, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                         TableRowView(row: row.cells, isHead: row.isHead, widths: widths)
                         if rowIndex < rows.count - 1 {
-                            Rectangle().fill(Tokens.Colors.border).frame(height: 1)
+                            Rectangle().fill(ReaderTokens.Colors.border).frame(height: 1)
                         }
                     }
                 }
                 .background(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.small)
-                        .fill(Tokens.Colors.surface1)
+                    RoundedRectangle(cornerRadius: ReaderTokens.Radius.small)
+                        .fill(ReaderTokens.Colors.surface1)
                 )
-                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.small))
+                .clipShape(RoundedRectangle(cornerRadius: ReaderTokens.Radius.small))
                 .overlay(
-                    RoundedRectangle(cornerRadius: Tokens.Radius.small)
-                        .strokeBorder(Tokens.Colors.border, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: ReaderTokens.Radius.small)
+                        .strokeBorder(ReaderTokens.Colors.border, lineWidth: 1)
                 )
             }
         }
@@ -432,7 +432,7 @@ private struct TableCellView: View {
 
     private var style: InlineStyle {
         var style = InlineStyle.small
-        style.color = isHeader ? Tokens.Colors.textPrimary : Tokens.Colors.textSecondary
+        style.color = isHeader ? ReaderTokens.Colors.textPrimary : ReaderTokens.Colors.textSecondary
         style.weight = isHeader ? .semibold : .regular
         return style
     }
@@ -443,10 +443,10 @@ private struct TableCellView: View {
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Tokens.Spacing.m)
-            .padding(.vertical, Tokens.Spacing.s)
+            .padding(.horizontal, ReaderTokens.Spacing.m)
+            .padding(.vertical, ReaderTokens.Spacing.s)
             .frame(maxHeight: .infinity, alignment: .topLeading)
-            .background(isHeader ? Tokens.Colors.surface2 : .clear)
+            .background(isHeader ? ReaderTokens.Colors.surface2 : .clear)
     }
 }
 
@@ -456,7 +456,7 @@ struct FigureView: View {
     let figure: FigureBlock
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
+        VStack(alignment: .leading, spacing: ReaderTokens.Spacing.s) {
             ReaderImageView(image: figure.image)
             if let caption = figure.caption, !caption.isEmpty {
                 ProseText(inlines: caption, style: .caption)
@@ -486,7 +486,7 @@ struct ReaderImageView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: displayWidth, maxHeight: 640, alignment: .leading)
-                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.small))
+                    .clipShape(RoundedRectangle(cornerRadius: ReaderTokens.Radius.small))
                     .accessibilityLabel(image.alt ?? "Image")
             case .failed(let message):
                 PortalCard(portal: PortalBlock(
@@ -504,25 +504,25 @@ struct ReaderImageView: View {
 
     private var displayWidth: CGFloat? {
         guard let width = image.width else { return nil }
-        return CGFloat(min(width, Int(Tokens.Reader.columnWidth)))
+        return CGFloat(min(width, Int(ReaderTokens.Reader.columnWidth)))
     }
 
     private var placeholder: some View {
-        RoundedRectangle(cornerRadius: Tokens.Radius.small)
-            .fill(Tokens.Colors.surface1)
+        RoundedRectangle(cornerRadius: ReaderTokens.Radius.small)
+            .fill(ReaderTokens.Colors.surface1)
             .frame(width: displayWidth, height: placeholderHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay {
                 ProgressView()
                     .controlSize(.small)
-                    .tint(Tokens.Colors.textMuted)
+                    .tint(ReaderTokens.Colors.textMuted)
             }
             .accessibilityLabel("Loading image")
     }
 
     private var placeholderHeight: CGFloat {
         guard let width = image.width, let height = image.height, width > 0 else { return 160 }
-        let shownWidth = displayWidth ?? Tokens.Reader.columnWidth
+        let shownWidth = displayWidth ?? ReaderTokens.Reader.columnWidth
         return min(640, max(48, shownWidth * CGFloat(height) / CGFloat(width)))
     }
 

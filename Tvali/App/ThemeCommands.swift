@@ -2,7 +2,10 @@
 //  ThemeCommands.swift
 //  Tvali
 //
-//  View › Style menu: pick a visual style (⌃⌘1…4) or cycle (⌃⌘T).
+//  View › Style menu. Two slots:
+//  - App style (chrome, Outline, panels): ⌃⌘1…4, ⌃⌘T for next
+//  - Reader style (the reading column):  ⌃⌥⌘1…4
+//  "Reader Follows App Style" keeps both the same (the default).
 //
 
 import SwiftUI
@@ -13,20 +16,37 @@ struct ThemeCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Menu("Style") {
-                ForEach(Array(Theme.all.enumerated()), id: \.element.id) { index, theme in
-                    Toggle(isOn: Binding(
-                        get: { themes.theme.id == theme.id },
-                        set: { if $0 { themes.select(theme.id) } }
-                    )) {
-                        Text("\(theme.name) — \(theme.summary)")
+                SwiftUI.Section("App") {
+                    ForEach(Array(Theme.all.enumerated()), id: \.element.id) { index, theme in
+                        Toggle(isOn: Binding(
+                            get: { themes.chromeTheme.id == theme.id },
+                            set: { if $0 { themes.selectChrome(theme.id) } }
+                        )) {
+                            Text("\(theme.name) — \(theme.summary)")
+                        }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.control, .command])
                     }
-                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.control, .command])
+                    Button("Next App Style") {
+                        themes.selectNext()
+                    }
+                    .keyboardShortcut("t", modifiers: [.control, .command])
                 }
-                Divider()
-                Button("Next Style") {
-                    themes.selectNext()
+
+                SwiftUI.Section("Reader") {
+                    Toggle("Reader Follows App Style", isOn: Binding(
+                        get: { themes.readerFollowsApp },
+                        set: { themes.setReaderFollowsApp($0) }
+                    ))
+                    ForEach(Array(Theme.all.enumerated()), id: \.element.id) { index, theme in
+                        Toggle(isOn: Binding(
+                            get: { themes.readerTheme.id == theme.id },
+                            set: { if $0 { themes.selectReader(theme.id) } }
+                        )) {
+                            Text("Reader: \(theme.name)")
+                        }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [.control, .option, .command])
+                    }
                 }
-                .keyboardShortcut("t", modifiers: [.control, .command])
             }
             Divider()
         }
@@ -39,14 +59,26 @@ struct ThemeMenuButton: View {
 
     var body: some View {
         Menu {
-            ForEach(Theme.all) { theme in
+            SwiftUI.Section("App") {
+                ForEach(Theme.all) { theme in
+                    Button {
+                        themes.selectChrome(theme.id)
+                    } label: {
+                        checkLabel(theme.name, checked: themes.chromeTheme.id == theme.id)
+                    }
+                }
+            }
+            SwiftUI.Section("Reader") {
                 Button {
-                    themes.select(theme.id)
+                    themes.setReaderFollowsApp(!themes.readerFollowsApp)
                 } label: {
-                    if themes.theme.id == theme.id {
-                        Label(theme.name, systemImage: "checkmark")
-                    } else {
-                        Text(theme.name)
+                    checkLabel("Follows App Style", checked: themes.readerFollowsApp)
+                }
+                ForEach(Theme.all) { theme in
+                    Button {
+                        themes.selectReader(theme.id)
+                    } label: {
+                        checkLabel(theme.name, checked: themes.readerTheme.id == theme.id)
                     }
                 }
             }
@@ -61,7 +93,22 @@ struct ThemeMenuButton: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Style: \(themes.theme.name) (⌃⌘T for next)")
-        .accessibilityLabel("Style, currently \(themes.theme.name)")
+        .help(helpText)
+        .accessibilityLabel(helpText)
+    }
+
+    private var helpText: String {
+        themes.readerFollowsApp
+            ? "Style: \(themes.chromeTheme.name)"
+            : "Style: \(themes.chromeTheme.name), Reader: \(themes.readerTheme.name)"
+    }
+
+    @ViewBuilder
+    private func checkLabel(_ title: String, checked: Bool) -> some View {
+        if checked {
+            Label(title, systemImage: "checkmark")
+        } else {
+            Text(title)
+        }
     }
 }

@@ -663,7 +663,8 @@ final class BrowserModel: NSObject {
             return
         }
         visitDocumentKey = model.documentKey
-        let entry = ObservationEntry(url: model.meta.url, pageType: guess, theme: Tokens.theme.id.rawValue)
+        let entry = ObservationEntry(url: model.meta.url, pageType: guess,
+                                     theme: Tokens.theme.id.rawValue, readerTheme: ReaderTokens.theme.id.rawValue)
         visitID = entry.id
         observations.save(entry)
         dismissReturnPrompt()

@@ -13,7 +13,7 @@ struct PortalCard: View {
     let portal: PortalBlock
 
     var body: some View {
-        HStack(alignment: .center, spacing: Tokens.Spacing.m) {
+        HStack(alignment: .center, spacing: ReaderTokens.Spacing.m) {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(tint)
@@ -22,37 +22,37 @@ struct PortalCard: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(portal.label)
-                    .font(Tokens.Typography.prose(Tokens.Reader.smallSize, weight: .medium))
-                    .foregroundStyle(Tokens.Colors.textPrimary)
+                    .font(ReaderTokens.Typography.prose(ReaderTokens.Reader.smallSize, weight: .medium))
+                    .foregroundStyle(ReaderTokens.Colors.textPrimary)
                     .lineLimit(3)
                 Text(reasonText)
-                    .font(Tokens.Typography.chromeSmall)
-                    .foregroundStyle(Tokens.Colors.textMuted)
+                    .font(ReaderTokens.Typography.chromeSmall)
+                    .foregroundStyle(ReaderTokens.Colors.textMuted)
             }
 
-            Spacer(minLength: Tokens.Spacing.s)
+            Spacer(minLength: ReaderTokens.Spacing.s)
 
             if let ref = portal.ref {
                 Button {
                     browser.revealFromReader(ref)
                 } label: {
-                    HStack(spacing: Tokens.Spacing.xs) {
+                    HStack(spacing: ReaderTokens.Spacing.xs) {
                         Text("Show in page")
                         Image(systemName: "arrow.up.right")
                     }
                 }
-                .buttonStyle(ChromeButtonStyle())
+                .buttonStyle(LensButtonStyle())
                 .accessibilityLabel("Show \(portal.label) in the page")
             }
         }
-        .padding(Tokens.Spacing.m)
+        .padding(ReaderTokens.Spacing.m)
         .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.medium)
-                .fill(Tokens.Colors.surface2)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
+                .fill(ReaderTokens.Colors.surface2)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.medium)
-                .strokeBorder(Tokens.Colors.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium)
+                .strokeBorder(ReaderTokens.Colors.border, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
     }
@@ -70,8 +70,8 @@ struct PortalCard: View {
 
     private var tint: Color {
         switch portal.reason {
-        case .tooLarge: Tokens.Colors.danger
-        default: Tokens.Colors.textSecondary
+        case .tooLarge: ReaderTokens.Colors.danger
+        default: ReaderTokens.Colors.textSecondary
         }
     }
 
@@ -84,5 +84,24 @@ struct PortalCard: View {
         case .unsupported: "Not representable in Reader"
         case .tooLarge: "Extraction stopped here"
         }
+    }
+}
+
+/// Text button inside the Reader: same shape as the chrome button, Reader colors.
+struct LensButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(ReaderTokens.Typography.chrome)
+            .foregroundStyle(ReaderTokens.Colors.textPrimary)
+            .padding(.horizontal, ReaderTokens.Spacing.m)
+            .padding(.vertical, ReaderTokens.Spacing.s)
+            .background(
+                RoundedRectangle(cornerRadius: ReaderTokens.Radius.small)
+                    .fill(configuration.isPressed ? ReaderTokens.Colors.surface3 : ReaderTokens.Colors.surface1)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: ReaderTokens.Radius.small)
+                    .strokeBorder(ReaderTokens.Colors.border, lineWidth: 1)
+            )
     }
 }

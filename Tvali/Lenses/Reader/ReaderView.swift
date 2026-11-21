@@ -26,8 +26,10 @@ struct ReaderView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Tokens.Colors.background)
-        .tint(Tokens.Colors.accent)
+        .background(ReaderTokens.Colors.background)
+        .tint(ReaderTokens.Colors.accent)
+        // Scroll indicators, progress views and text selection follow the Reader style.
+        .environment(\.colorScheme, ReaderTokens.theme.colorScheme)
         .onChange(of: browser.pageModel?.revision) { old, new in
             guard old != nil, new != nil, old != new else { return }
             flashLiveIndicator()
@@ -40,21 +42,21 @@ struct ReaderView: View {
     private func content(_ model: PageModel) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Tokens.Spacing.l) {
+                LazyVStack(alignment: .leading, spacing: ReaderTokens.Spacing.l) {
                     Color.clear.frame(height: 1).id(ReaderID.top)
                     ReaderHeader(model: model, live: recentlyUpdated)
                     if model.limits.truncated {
                         TruncationBanner(reasons: model.limits.reasons)
                     }
                     BlockListView(blocks: model.body)
-                    Color.clear.frame(height: Tokens.Spacing.xxl * 2)
+                    Color.clear.frame(height: ReaderTokens.Spacing.xxl * 2)
                 }
                 // Terminal theme: soft phosphor glow around the text.
-                .shadow(color: Tokens.theme.glow ? Tokens.Colors.textPrimary.opacity(0.28) : .clear,
-                        radius: Tokens.theme.glow ? 3 : 0)
-                .frame(maxWidth: Tokens.Reader.columnWidth, alignment: .leading)
-                .padding(.horizontal, Tokens.Spacing.xxl)
-                .padding(.top, Tokens.Spacing.xl)
+                .shadow(color: ReaderTokens.theme.glow ? ReaderTokens.Colors.textPrimary.opacity(0.28) : .clear,
+                        radius: ReaderTokens.theme.glow ? 3 : 0)
+                .frame(maxWidth: ReaderTokens.Reader.columnWidth, alignment: .leading)
+                .padding(.horizontal, ReaderTokens.Spacing.xxl)
+                .padding(.top, ReaderTokens.Spacing.xl)
                 .frame(maxWidth: .infinity)
             }
             .scrollPosition($position)
@@ -127,13 +129,13 @@ struct ReaderView: View {
     }
 
     private var loading: some View {
-        VStack(spacing: Tokens.Spacing.m) {
+        VStack(spacing: ReaderTokens.Spacing.m) {
             ProgressView()
                 .controlSize(.small)
-                .tint(Tokens.Colors.textMuted)
+                .tint(ReaderTokens.Colors.textMuted)
             Text("Reading the page…")
-                .font(Tokens.Typography.chrome)
-                .foregroundStyle(Tokens.Colors.textMuted)
+                .font(ReaderTokens.Typography.chrome)
+                .foregroundStyle(ReaderTokens.Colors.textMuted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -210,20 +212,20 @@ private struct ReaderHeader: View {
     let live: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
-            HStack(spacing: Tokens.Spacing.s) {
+        VStack(alignment: .leading, spacing: ReaderTokens.Spacing.s) {
+            HStack(spacing: ReaderTokens.Spacing.s) {
                 Text(sourceLine)
-                    .font(Tokens.Typography.chrome)
-                    .foregroundStyle(Tokens.Colors.textMuted)
+                    .font(ReaderTokens.Typography.chrome)
+                    .foregroundStyle(ReaderTokens.Colors.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if live {
-                    HStack(spacing: Tokens.Spacing.xs) {
-                        Circle().fill(Tokens.Colors.accent).frame(width: 6, height: 6)
+                    HStack(spacing: ReaderTokens.Spacing.xs) {
+                        Circle().fill(ReaderTokens.Colors.accent).frame(width: 6, height: 6)
                         Text("live")
                     }
-                    .font(Tokens.Typography.chromeSmall)
-                    .foregroundStyle(Tokens.Colors.accent)
+                    .font(ReaderTokens.Typography.chromeSmall)
+                    .foregroundStyle(ReaderTokens.Colors.accent)
                     .transition(.opacity)
                     .accessibilityLabel("Page content updated")
                 }
@@ -232,13 +234,13 @@ private struct ReaderHeader: View {
 
             if !model.meta.title.isEmpty && !titleDuplicatesFirstHeading {
                 Text(model.meta.title)
-                    .font(Tokens.Typography.prose(Tokens.Reader.headingSize(level: 1), weight: .semibold))
-                    .foregroundStyle(Tokens.Colors.textPrimary)
+                    .font(ReaderTokens.Typography.prose(ReaderTokens.Reader.headingSize(level: 1), weight: .semibold))
+                    .foregroundStyle(ReaderTokens.Colors.textPrimary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.bottom, Tokens.Spacing.s)
+        .padding(.bottom, ReaderTokens.Spacing.s)
         .accessibilityElement(children: .combine)
     }
 
@@ -271,22 +273,22 @@ private struct TruncationBanner: View {
     let reasons: [String]
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s) {
+        HStack(spacing: ReaderTokens.Spacing.s) {
             Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(Tokens.Colors.danger)
+                .foregroundStyle(ReaderTokens.Colors.danger)
             Text("Partial content — extraction stopped early (\(reasons.joined(separator: ", "))). The rest is in the live page.")
-                .font(Tokens.Typography.prose(Tokens.Reader.smallSize))
-                .foregroundStyle(Tokens.Colors.textSecondary)
+                .font(ReaderTokens.Typography.prose(ReaderTokens.Reader.smallSize))
+                .foregroundStyle(ReaderTokens.Colors.textSecondary)
         }
-        .padding(Tokens.Spacing.m)
+        .padding(ReaderTokens.Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.small)
-                .fill(Tokens.Colors.surface1)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.small)
+                .fill(ReaderTokens.Colors.surface1)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.small)
-                .strokeBorder(Tokens.Colors.danger.opacity(0.4), lineWidth: 1)
+            RoundedRectangle(cornerRadius: ReaderTokens.Radius.small)
+                .strokeBorder(ReaderTokens.Colors.danger.opacity(0.4), lineWidth: 1)
         )
     }
 }

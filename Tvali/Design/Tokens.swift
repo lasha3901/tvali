@@ -8,12 +8,32 @@
 
 import SwiftUI
 
-/// Pure constants, usable from any isolation.
-nonisolated enum Tokens {
+/// Which style a piece of UI follows: the app chrome or the Reader lens.
+nonisolated protocol ThemeSlot {
+    static var theme: Theme { get }
+}
 
-    /// The active theme (see Theme.swift). Reading it inside a view's body
-    /// subscribes that view to theme changes.
-    static var theme: Theme { ThemeStore.shared.theme }
+/// Window chrome, Outline, panels, chips.
+nonisolated enum ChromeSlot: ThemeSlot {
+    static var theme: Theme { ThemeStore.shared.chromeTheme }
+}
+
+/// The Reader's reading column.
+nonisolated enum ReaderSlot: ThemeSlot {
+    static var theme: Theme { ThemeStore.shared.readerTheme }
+}
+
+/// Tokens for the app chrome.
+typealias Tokens = StyleTokens<ChromeSlot>
+/// Tokens for Reader content (may differ from the chrome style).
+typealias ReaderTokens = StyleTokens<ReaderSlot>
+
+/// Design tokens, parameterised by style slot. Usable from any isolation.
+nonisolated enum StyleTokens<Slot: ThemeSlot> {
+
+    /// The active theme for this slot (see Theme.swift). Reading it inside a
+    /// view's body subscribes that view to style changes.
+    static var theme: Theme { Slot.theme }
 
     // MARK: Colors
 
@@ -46,12 +66,12 @@ nonisolated enum Tokens {
     // MARK: Spacing (points)
 
     enum Spacing {
-        static let xs: CGFloat = 4
-        static let s: CGFloat = 8
-        static let m: CGFloat = 12
-        static let l: CGFloat = 16
-        static let xl: CGFloat = 24
-        static let xxl: CGFloat = 32
+        static var xs: CGFloat { 4 }
+        static var s: CGFloat { 8 }
+        static var m: CGFloat { 12 }
+        static var l: CGFloat { 16 }
+        static var xl: CGFloat { 24 }
+        static var xxl: CGFloat { 32 }
     }
 
     // MARK: Radius
@@ -87,10 +107,10 @@ nonisolated enum Tokens {
 
     enum Reader {
         /// Reading column width (~70 characters at the prose size).
-        static let columnWidth: CGFloat = 720
+        static var columnWidth: CGFloat { 720 }
         static var proseSize: CGFloat { theme.proseSize }
         static var proseLineSpacing: CGFloat { theme.lineSpacing }
-        static let codeSize: CGFloat = 13.5
+        static var codeSize: CGFloat { 13.5 }
         static var smallSize: CGFloat { theme.proseSize - 3 }
 
         static func headingSize(level: Int) -> CGFloat {
@@ -100,10 +120,10 @@ nonisolated enum Tokens {
 
         static func headingTopPadding(level: Int) -> CGFloat {
             switch level {
-            case 1: Tokens.Spacing.xl
-            case 2: Tokens.Spacing.xl
-            case 3: Tokens.Spacing.l
-            default: Tokens.Spacing.m
+            case 1: Spacing.xl
+            case 2: Spacing.xl
+            case 3: Spacing.l
+            default: Spacing.m
             }
         }
     }
@@ -112,10 +132,10 @@ nonisolated enum Tokens {
 
     enum Layout {
         /// Height of the top chrome bar.
-        static let chromeBarHeight: CGFloat = 44
+        static var chromeBarHeight: CGFloat { 44 }
         /// Space reserved on the leading edge for the window's traffic lights
         /// (the title bar is hidden, so they overlay our chrome).
-        static let trafficLightInset: CGFloat = 72
+        static var trafficLightInset: CGFloat { 72 }
     }
 }
 

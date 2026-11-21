@@ -75,7 +75,9 @@ Pick a visual style in **View › Style**, press **⌃⌘1–4**, cycle with **�
 | **Terminal** | green phosphor on black, everything monospaced, square corners, `##` headings, `[NOTE]` labels, soft glow |
 | **Paper** | light, warm paper, serif text, rust accent |
 
-The choice is remembered. Code is monospaced in every style, and all styles meet WCAG AA contrast.
+The **App** style and the **Reader** style can differ. For example, the Terminal chrome can sit next to a Paper Reader for long reading. Choose a Reader style in **View › Style › Reader** or press **⌃⌥⌘1–4**. **Reader Follows App Style** links them again, and it is the default.
+
+Both choices are remembered. Code is monospaced in every style, and all styles meet WCAG AA contrast.
 
 ## Observation log
 
