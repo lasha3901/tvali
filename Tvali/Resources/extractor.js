@@ -1190,11 +1190,433 @@
       return root.children;
     }
 
+
+    // ---------------------------------------------------------------------------
+    // Video subject (kinds-first: schema.org VideoObject, Open Graph, <video>)
+    // ---------------------------------------------------------------------------
+
+    /** Flattened JSON-LD nodes (handles @graph and arrays). */
+    function jsonLdNodes() {
+      var nodes = [];
+      function walk(n, depth) {
+        if (!n || depth > 5) return;
+        if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) walk(n[i], depth + 1); return; }
+        if (typeof n !== 'object') return;
+        if (n['@type']) nodes.push(n);
+        if (n['@graph']) walk(n['@graph'], depth + 1);
+        if (n.mainEntity) walk(n.mainEntity, depth + 1);
+        if (n.video) walk(n.video, depth + 1);
+      }
+      var scripts = doc.querySelectorAll('script[type="application/ld+json"]');
+      for (var i = 0; i < scripts.length && i < 12; i++) {
+        try { walk(JSON.parse(scripts[i].textContent || ''), 0); } catch (e) { /* malformed JSON-LD */ }
+      }
+      return nodes;
+    }
+
+    function hasType(node, re) {
+      var t = node['@type'];
+      if (typeof t === 'string') return re.test(t);
+      if (Array.isArray(t)) { for (var i = 0; i < t.length; i++) if (re.test(String(t[i]))) return true; }
+      return false;
+    }
+
+    function metaProperty(name) {
+      var el = doc.querySelector('meta[property="' + name + '"], meta[name="' + name + '"]');
+      var c = el ? el.getAttribute('content') : null;
+      return c ? c.trim() : null;
+    }
+
+    function firstString(v) {
+      if (!v) return null;
+      if (typeof v === 'string') return v;
+      if (Array.isArray(v)) return firstString(v[0]);
+      if (typeof v === 'object') return firstString(v.url || v.contentUrl || v.name || v['@id']);
+      return null;
+    }
+
+    /** ISO 8601 duration ("PT1H2M3S") or plain seconds → seconds. */
+    function parseDuration(v) {
+      if (v === null || v === undefined) return null;
+      if (typeof v === 'number') return isFinite(v) && v > 0 ? v : null;
+      var s = String(v).trim();
+      if (/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+      var m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/i.exec(s);
+      if (!m) return null;
+      var total = (parseInt(m[1] || 0, 10) * 86400) + (parseInt(m[2] || 0, 10) * 3600) + (parseInt(m[3] || 0, 10) * 60) + parseFloat(m[4] || 0);
+      return total > 0 ? total : null;
+    }
+
+    /** "1:02:03" / "02:03" / "2:03" → seconds. */
+    function parseClock(s) {
+      var parts = s.split(':');
+      if (parts.length < 2 || parts.length > 3) return null;
+      var total = 0;
+      for (var i = 0; i < parts.length; i++) {
+        if (!/^\d{1,2}$/.test(parts[i])) return null;
+        total = total * 60 + parseInt(parts[i], 10);
+      }
+      return total;
+    }
+
+    // "0:00 - Introduction", "1:02:03 Title", "[03:15] Intro". The timestamp must be
+    // followed by a space or a separator ("10:34Big Buck…" is a thumbnail badge, not a chapter).
+    var CHAPTER_LINE = /^\s*[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?(?:\s+[-–—:|•·]?\s*|\s*[-–—|•·]\s*)(\S.{0,99})$/;
+
+    /** "/watch?v=ID" and "/path" identity of a URL, ignoring time parameters. */
+    function videoIdentity(href) {
+      try {
+        var u = new win.URL(href, doc.baseURI);
+        var v = u.searchParams.get('v') || '';
+        return u.host + u.pathname + (v ? '?v=' + v : '');
+      } catch (e) { return href; }
+    }
+
+    var TIMESTAMP_START = /^\s*[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?/;
+    var CHAPTER_EXCLUDE = '[class*="player" i], [class*="control" i], [class*="time-display" i], [class*="duration" i], [class*="badge" i], [class*="overlay" i], [id*="transcript" i], [class*="transcript" i], [aria-hidden="true"], video';
+    var CHAPTER_CONTAINER = 'section, article, aside, [id*="description" i], [class*="description" i]';
+
+    /** True if `el` or one of its next `levels` ancestors (below <body>) matches. */
+    function nearAncestorMatches(el, selector, levels) {
+      var cur = el;
+      for (var i = 0; cur && i <= levels; i++) {
+        if (cur === doc.body || cur === doc.documentElement) return false;
+        if (cur.matches && cur.matches(selector)) return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
+    /** Text that continues the same visual line after `node` (following text nodes, up to a newline). */
+    function lineAfter(node, limit) {
+      var out = '';
+      var walker = doc.createTreeWalker(doc.body, 4 /* SHOW_TEXT */);
+      walker.currentNode = node;
+      var steps = 0;
+      var next;
+      while ((next = walker.nextNode()) && steps++ < 8 && out.length < limit) {
+        var t = next.nodeValue || '';
+        if (TIMESTAMP_START.test(t)) break;      // the next chapter starts
+        var nl = t.indexOf('\n');
+        if (nl !== -1) { out += t.slice(0, nl); break; }
+        out += t;
+      }
+      return out;
+    }
+
+    /**
+     * Chapter lines ("0:00 - Introduction") in the page text. Works on text
+     * nodes, so a timestamp link followed by its title in another element
+     * (YouTube descriptions, WWDC lists) still reads as one line. Lines are
+     * grouped by their list/section container; the largest group wins, so a
+     * chapter list beats scattered timestamps. Timestamps inside links to
+     * another video (recommendation thumbnails) are ignored.
+     */
+    var chapterDebug = null;
+    function debugChapters(duration) {
+      chapterDebug = [];
+      var result = domChapters(duration);
+      var out = { result: result.length, log: chapterDebug.filter(function (l) { return l.indexOf('group') === 0; }).slice(0, 30) };
+      chapterDebug = null;
+      return out;
+    }
+
+    function domChapters(duration) {
+      if (!doc.body) return [];
+      var here = videoIdentity(win.location.href);
+      var groups = new Map();
+      var walker = doc.createTreeWalker(doc.body, 4 /* SHOW_TEXT */);
+      var budget = now() + 150;
+      var node;
+      var visited = 0;
+      while ((node = walker.nextNode())) {
+        if ((++visited & 255) === 0 && now() > budget) break;
+        var value = node.nodeValue || '';
+        if (value.indexOf(':') === -1) continue;
+        var parent = node.parentElement;
+        if (!parent || /^(script|style|noscript|template)$/.test(tag(parent))) continue;
+        var link = parent.closest('a[href]');
+        if (link && videoIdentity(link.getAttribute('href')) !== here) continue;
+        // Player chrome ("0:02 / 10:34"), duration badges and transcripts are not chapter lists.
+        if (nearAncestorMatches(parent, CHAPTER_EXCLUDE, 6)) continue;
+
+        var segments = value.split('\n');
+        for (var k = 0; k < segments.length; k++) {
+          var m = TIMESTAMP_START.exec(segments[k]);
+          if (!m) continue;
+          if (chapterDebug) chapterDebug.push('seen ' + JSON.stringify(segments[k].slice(0, 30)));
+          var rest = segments[k].slice(m[0].length);
+          var wholeNode = segments.length === 1 && !rest.trim();
+          if (k === segments.length - 1) rest += lineAfter(node, 120);
+          // A timestamp glued to the next word ("10:34Big Buck…") is a badge, not a chapter.
+          if (!wholeNode && !/^(\s+|\s*[-–—:|•·\])])/.test(rest)) continue;
+          // "(0:00) Intro": the closing bracket may sit in the following text node.
+          var title = collapseSpace(rest.replace(/^\s*[\])]?\s*[-–—:|•·]?\s*/, '')).trim();
+          if (chapterDebug) chapterDebug.push('  rest ' + JSON.stringify(rest.slice(0, 40)) + ' title ' + JSON.stringify(title.slice(0, 30)));
+          if (title.length > 100) title = title.slice(0, 100);
+          var time = parseClock(m[1]);
+          if (time === null || !title || /\d{1,2}:\d{2}/.test(title)) continue;
+          if (!/[^\s\d\W]/.test(title) && !/\p{L}/u.test(title)) continue; // needs a letter
+          if (duration && time > duration + 1) continue;
+          // Group by the list the line sits in; an item never groups with itself.
+          var container = parent.closest('ul, ol, dl, table') || parent.closest(CHAPTER_CONTAINER) ||
+            parent.closest('p, div') || parent;
+          if (!groups.has(container)) groups.set(container, []);
+          groups.get(container).push({ time: time, title: title });
+        }
+      }
+
+      // Each container is a candidate list; the best *valid* one wins (starts near 0:00,
+      // at least two entries). Containers that call themselves "chapter…" are preferred.
+      var best = [];
+      var bestScore = -1;
+      groups.forEach(function (list, container) {
+        var seen = {};
+        var unique = [];
+        for (var i = 0; i < list.length; i++) {
+          var key = list[i].time + '|' + list[i].title.toLowerCase();
+          if (seen[key]) continue;
+          seen[key] = true;
+          unique.push(list[i]);
+        }
+        unique.sort(function (a, b) { return a.time - b.time; });
+        var byTime = [];
+        for (var n = 0; n < unique.length; n++) {
+          var last = byTime[byTime.length - 1];
+          if (last && last.time === unique[n].time) {
+            if (unique[n].title.length > last.title.length) byTime[byTime.length - 1] = unique[n];
+          } else {
+            byTime.push(unique[n]);
+          }
+        }
+        if (chapterDebug) chapterDebug.push('group <' + (container && container.localName) + '.' + (container && String(container.className).slice(0, 30)) + '> ' + byTime.length + ' first ' + (byTime[0] && byTime[0].time));
+        if (byTime.length < 2 || byTime[0].time > 15) return;
+        var hint = container && nearAncestorMatches(container, '[class*="chapter" i], [id*="chapter" i]', 2) ? 1000 : 0;
+        var score = byTime.length + hint;
+        if (score > bestScore) { bestScore = score; best = byTime; }
+      });
+      return best;
+    }
+
+    function ldChapters(vo) {
+      var parts = vo && vo.hasPart;
+      if (!parts) return [];
+      if (!Array.isArray(parts)) parts = [parts];
+      var out = [];
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        if (!p || typeof p !== 'object') continue;
+        var t = typeof p.startOffset === 'number' ? p.startOffset : parseFloat(p.startOffset);
+        if (isNaN(t) || !p.name) continue;
+        out.push({ time: t, title: collapseSpace(String(p.name)).trim() });
+      }
+      out.sort(function (a, b) { return a.time - b.time; });
+      return out;
+    }
+
+    /** Transcript text already in the DOM (no clicking). */
+    function domTranscript() {
+      var containers = doc.querySelectorAll('[id*="transcript" i], [class*="transcript" i], [data-testid*="transcript" i]');
+      var best = null;
+      var bestLen = 0;
+      for (var i = 0; i < containers.length; i++) {
+        var len = textLength(containers[i]);
+        if (len > bestLen && len >= 400) { best = containers[i]; bestLen = len; }
+      }
+      if (!best) return [];
+      var lines = [];
+      var chars = 0;
+      var pendingTime = null;
+      var items = best.querySelectorAll('p, li, span, [data-start], [data-time], [data-timestamp]');
+      if (!items.length) items = [best];
+      for (var j = 0; j < items.length && lines.length < 4000; j++) {
+        var el = items[j];
+        if (el.querySelector && el.querySelector('p, li, span') && items.length > 1) continue; // only leaves
+        var text = collapseSpace(el.textContent || '').trim();
+        if (!text) continue;
+        var time = null;
+        var onlyClock = /^((?:\d{1,2}:)?\d{1,2}:\d{2})$/.exec(text);
+        if (onlyClock) { pendingTime = parseClock(onlyClock[1]); continue; }
+        var attrTime = attr(el, 'data-start') || attr(el, 'data-time') || attr(el, 'data-timestamp');
+        if (attrTime && !isNaN(parseFloat(attrTime))) {
+          time = parseFloat(attrTime);
+          if (time > 100000) time = time / 1000; // milliseconds
+        } else {
+          var m = /^((?:\d{1,2}:)?\d{1,2}:\d{2})\s+(.*)$/.exec(text);
+          if (m) { time = parseClock(m[1]); text = m[2]; }
+        }
+        if (time === null && pendingTime !== null) time = pendingTime;
+        pendingTime = null;
+        chars += text.length;
+        if (chars > 200000) break;
+        lines.push({ time: time, text: text });
+      }
+      return lines;
+    }
+
+    function safeHTTPS(url) {
+      var abs = safeLinkURL(url);
+      return abs && abs.indexOf('https:') === 0 ? abs : null;
+    }
+
+    function isDirectMedia(url, type) {
+      if (!url) return false;
+      var t = (type || '').toLowerCase();
+      if (/^video\//.test(t) || /mpegurl/.test(t)) return true;
+      return /\.(m3u8|mp4|m4v|mov|webm)(\?|#|$)/i.test(url);
+    }
+
+    /**
+     * The page's main video, if it has one. Combines what the page publishes
+     * (JSON-LD VideoObject, Open Graph video, Twitter player card) with the
+     * dominant <video> element. Never fetches anything.
+     */
+    function extractVideo() {
+      var nodes = jsonLdNodes();
+      var vo = null;
+      for (var i = 0; i < nodes.length; i++) {
+        if (hasType(nodes[i], /VideoObject/)) { vo = nodes[i]; break; }
+      }
+      var ogType = (metaProperty('og:type') || '').toLowerCase();
+
+      // Dominant <video>: the largest visible one.
+      var videos = doc.querySelectorAll('video');
+      var main = null;
+      var mainArea = 0;
+      var viewportArea = Math.max(1, win.innerWidth * win.innerHeight);
+      for (var v = 0; v < videos.length; v++) {
+        var r = videos[v].getBoundingClientRect();
+        var area = r.width * r.height;
+        if (area > mainArea && r.width >= 200) { main = videos[v]; mainArea = area; }
+      }
+      var dominant = mainArea >= viewportArea * 0.15;
+
+      // Sources the Reader may play natively.
+      var sources = [];
+      function addSource(url, type) {
+        var safe = safeHTTPS(url);
+        if (!safe || !isDirectMedia(safe, type)) return;
+        for (var k = 0; k < sources.length; k++) if (sources[k].url === safe) return;
+        sources.push({ url: safe, type: type || null });
+      }
+      if (vo) addSource(firstString(vo.contentUrl), vo.encodingFormat);
+      addSource(metaProperty('og:video:secure_url') || metaProperty('og:video_secure_url') || metaProperty('og:video:url') || metaProperty('og:video'), metaProperty('og:video:type'));
+      if (main) {
+        if (main.currentSrc && !/^blob:/.test(main.currentSrc)) addSource(main.currentSrc, null);
+        var srcEls = main.querySelectorAll('source');
+        for (var s = 0; s < srcEls.length; s++) addSource(srcEls[s].src, attr(srcEls[s], 'type'));
+      }
+
+      // Embed the site itself publishes for third-party players.
+      var embed = null;
+      if (vo) embed = safeHTTPS(firstString(vo.embedUrl));
+      if (!embed) {
+        var ogVideo = metaProperty('og:video:secure_url') || metaProperty('og:video:url') || metaProperty('og:video');
+        var ogVideoType = (metaProperty('og:video:type') || '').toLowerCase();
+        if (ogVideo && (ogVideoType === 'text/html' || /\/embed\/|player\./.test(ogVideo))) embed = safeHTTPS(ogVideo);
+      }
+      if (!embed) embed = safeHTTPS(metaProperty('twitter:player'));
+
+      var hasSignal = !!vo || /^video/.test(ogType) || dominant;
+      if (!hasSignal || (!main && !embed && !sources.length)) return null;
+
+      var knownDuration = parseDuration(vo && vo.duration) || parseDuration(metaProperty('og:video:duration')) ||
+        (main && isFinite(main.duration) && main.duration > 0 ? main.duration : null);
+      var chapters = ldChapters(vo);
+      if (!chapters.length) chapters = domChapters(knownDuration);
+
+      var poster = safeImageURL(firstString(vo && vo.thumbnailUrl) || metaProperty('og:image') || (main && main.poster) || '');
+      var author = vo && (vo.author || vo.creator || vo.publisher);
+      var channel = author ? collapseSpace(String(firstString(author.name ? author.name : author) || '')).trim() : null;
+      if (!channel) {
+        // Microdata (YouTube): <span itemprop="author"><link itemprop="name" content="…">.
+        var authorName = doc.querySelector('[itemprop="author"] [itemprop="name"]');
+        if (authorName) channel = collapseSpace(attr(authorName, 'content') || authorName.textContent || '').trim() || null;
+      }
+      var duration = parseDuration(vo && vo.duration) || parseDuration(metaProperty('og:video:duration')) ||
+        (main && isFinite(main.duration) && main.duration > 0 ? main.duration : null);
+      var description = (vo && vo.description) || metaProperty('og:description') || null;
+      // og:description is often cut at ~160 characters; the page usually has the full text.
+      var fuller = domDescription(description);
+      if (fuller) description = fuller;
+
+      var provider = null;
+      try { provider = embed ? new win.URL(embed).host : win.location.host; } catch (e) { provider = null; }
+
+      return {
+        title: stripSiteSuffix(collapseSpace(String((vo && vo.name) || metaProperty('og:title') || doc.title || '')).trim()),
+        channel: channel || null,
+        published: (vo && (vo.uploadDate || vo.datePublished)) || metaProperty('og:video:release_date') || null,
+        duration: duration ? Math.round(duration) : null,
+        description: description ? String(description).slice(0, 20000) : null,
+        poster: poster,
+        directSources: sources,
+        embedUrl: embed,
+        provider: provider,
+        chapters: chapters,
+        transcript: domTranscript(),
+        dominant: dominant || /^video/.test(ogType),
+        ref: main ? refFor(main) : null
+      };
+    }
+
+    /** "Title - Videos - Apple Developer" → "Title - Videos" when the site name is known. */
+    function stripSiteSuffix(title) {
+      var site = metaProperty('og:site_name') || metaProperty('application-name');
+      if (!site || title.length <= site.length + 3) return title;
+      var re = new RegExp('\\s*[-–—|·:]\\s*' + site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i');
+      return title.replace(re, '');
+    }
+
+    /** The longest description-like block on the page, if it extends `short`. */
+    function domDescription(short) {
+      var candidates = doc.querySelectorAll('[itemprop="description"], #description, [id*="description" i], [class*="description" i]');
+      var best = null;
+      var bestLen = short ? short.replace(/[.…\s]+$/, '').length : 0;
+      for (var i = 0; i < candidates.length && i < 40; i++) {
+        var el = candidates[i];
+        if (/^(meta|script|style)$/.test(tag(el))) continue;
+        if (nearAncestorMatches(el, 'a[href], [class*="player" i]', 3)) continue;
+        // textContent, not innerText: collapsed "…more" text is in the DOM but hidden.
+        var text = (el.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        text = text.replace(/\s*(…\s*more|\.\.\.more|Show less|Show more)\s*$/i, '').trim();
+        if (text.length > bestLen + 20 && text.length <= 20000) { best = text; bestLen = text.length; }
+      }
+      // Only accept it if it starts like the short version (same text, not some other block).
+      if (best && short) {
+        var head = short.slice(0, 40).replace(/\s+/g, ' ').toLowerCase();
+        if (best.replace(/\s+/g, ' ').toLowerCase().indexOf(head.slice(0, 25)) === -1) return null;
+      }
+      return best;
+    }
+
+    /** Page-media control (play, pause, seek) — the lens drives the page's own <video>. */
+    function mediaControl(documentKey, nodeKey, action, value) {
+      var resolved = resolveRef(documentKey, nodeKey);
+      if (resolved.error) return { ok: false, reason: resolved.error };
+      var media = resolved.element;
+      if (!media || typeof media.play !== 'function') return { ok: false, reason: 'not-media' };
+      try {
+        switch (action) {
+          case 'play': media.play(); break;
+          case 'pause': media.pause(); break;
+          case 'toggle': if (media.paused) media.play(); else media.pause(); break;
+          case 'seek': media.currentTime = Math.max(0, Number(value) || 0); break;
+          case 'skip': media.currentTime = Math.max(0, media.currentTime + (Number(value) || 0)); break;
+          case 'state': break;
+          default: return { ok: false, reason: 'unknown-action' };
+        }
+      } catch (e) {
+        return { ok: false, reason: String(e && e.message || e) };
+      }
+      return { ok: true, paused: media.paused, time: media.currentTime, duration: isFinite(media.duration) ? media.duration : null };
+    }
+
     // ---------------------------------------------------------------------------
     // Classification
     // ---------------------------------------------------------------------------
 
-    function classify(root, ctx, bodyTextChars) {
+    function classify(root, ctx, bodyTextChars, video) {
       var signals = [];
       var docScore = 0;
       var appScore = 0;
@@ -1244,6 +1666,12 @@
       }
 
       var kind = 'unknown';
+      // A page whose point is its video: dominant player or og:type video.*.
+      if (video && video.dominant) {
+        signals.push('video' + (video.embedUrl ? ':embed' : '') + (video.directSources.length ? ':direct' : '') + (video.chapters.length ? ':chapters' : ''));
+        return { kind: 'video', confidence: 0.9, signals: signals };
+      }
+      if (video) signals.push('video:inline');
       if (strongApp && appScore > docScore) kind = 'application';
       else if (sparse && visibleInputs >= 8 && docScore < 2) kind = 'application';
       else if (docScore >= 2.5 && density < 0.5) kind = 'document';
@@ -1369,7 +1797,10 @@
 
       // Only a body change is a new revision; identical re-runs are reported as unchanged.
       var meta = buildMeta(root);
-      var signature = meta.title + '\u0000' + JSON.stringify(body);
+      var video = null;
+      try { video = extractVideo(); } catch (e) { addReason(ctx, 'video-failed'); }
+      var signature = meta.title + '\u0000' + JSON.stringify(body) + '\u0000' +
+        (video ? JSON.stringify([video.title, video.chapters.length, video.transcript.length, video.embedUrl, video.directSources.length]) : '');
       var changed = signature !== state.lastSignature;
       if (changed) {
         state.lastSignature = signature;
@@ -1384,7 +1815,8 @@
         documentKey: state.documentKey,
         capturedAt: new Date().toISOString(),
         meta: meta,
-        classification: classify(root, ctx, ctx.textChars),
+        classification: classify(root, ctx, ctx.textChars, video),
+        subject: video ? { video: video } : null,
         outline: buildOutline(ctx.headings),
         body: body,
         resources: { links: links, images: ctx.images },
@@ -1545,6 +1977,8 @@
       resolveRef: resolveRef,
       scrollToRef: scrollToRef,
       revealRef: revealRef,
+      mediaControl: mediaControl,
+      debugChapters: debugChapters,
       currentHeading: currentHeading,
       scrollPage: scrollPage,
       activeEditable: activeEditable,
@@ -1669,6 +2103,7 @@
     revealRef: function (documentKey, nodeKey) { return extractor.revealRef(documentKey, nodeKey); },
     currentHeading: function (offset) { return extractor.currentHeading(offset); },
     scrollPage: function (action) { return extractor.scrollPage(action); },
+    mediaControl: function (documentKey, nodeKey, action, value) { return extractor.mediaControl(documentKey, nodeKey, action, value); },
     isEditableFocused: function () { return extractor.activeEditable(); },
     documentKey: function () { return extractor.documentKey; },
     /** Exposed for development probes only. */

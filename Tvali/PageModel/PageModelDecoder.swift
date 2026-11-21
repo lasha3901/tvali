@@ -71,12 +71,36 @@ nonisolated enum PageModelSanitizer {
             if !ok { notes.append("Dropped resource link with disallowed URL: \(link.url.prefix(80))") }
             return ok
         }
+        if var video = model.subject?.video {
+            sanitize(video: &video, notes: &notes)
+            model.subject?.video = video
+        }
         model.resources.images = model.resources.images.filter { image in
             let ok = isAllowedImageURL(image.src)
             if !ok { notes.append("Dropped resource image with disallowed URL: \(image.src.prefix(80))") }
             return ok
         }
         return notes
+    }
+
+    /// Video URLs must be https; the poster follows the image rules.
+    private static func sanitize(video: inout VideoSubject, notes: inout [String]) {
+        func https(_ string: String?) -> Bool {
+            guard let string, let url = URL(string: string) else { return false }
+            return url.scheme?.lowercased() == "https" && url.host() != nil
+        }
+        if let embed = video.embedUrl, !https(embed) {
+            notes.append("Dropped non-https embed URL: \(embed.prefix(80))")
+            video.embedUrl = nil
+        }
+        video.directSources = video.directSources.filter { source in
+            let ok = https(source.url)
+            if !ok { notes.append("Dropped non-https video source: \(source.url.prefix(80))") }
+            return ok
+        }
+        if let poster = video.poster, !isAllowedImageURL(poster) {
+            video.poster = nil
+        }
     }
 
     static func isAllowedLinkURL(_ string: String) -> Bool {

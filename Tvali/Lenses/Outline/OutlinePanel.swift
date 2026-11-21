@@ -16,7 +16,7 @@ struct OutlinePanel: View {
     static let width: CGFloat = 272
 
     var body: some View {
-        let sections = browser.pageModel?.outline ?? []
+        let sections = browser.outlineSections
         let rows = browser.outline.rows(for: sections)
 
         VStack(alignment: .leading, spacing: 0) {

@@ -65,6 +65,20 @@ final class ExtractorBridge: NSObject {
         )
     }
 
+    /// Plays, pauses or seeks the page's own media element (lens media control).
+    /// `action`: play, pause, toggle, seek (value = seconds), skip (value = ±seconds), state.
+    func mediaControl(_ ref: NodeRef, action: String, value: Double = 0) async -> PageMediaState? {
+        let body = "return window.__tvali ? window.__tvali.mediaControl(documentKey, nodeKey, action, value) : null;"
+        guard let result = try? await call(body, arguments: [
+            "documentKey": ref.documentKey, "nodeKey": ref.nodeKey, "action": action, "value": value,
+        ]), let dict = result as? [String: Any], dict["ok"] as? Bool == true else { return nil }
+        return PageMediaState(
+            paused: dict["paused"] as? Bool ?? true,
+            time: dict["time"] as? Double ?? 0,
+            duration: dict["duration"] as? Double
+        )
+    }
+
     func scroll(to ref: NodeRef) async -> RefActionResult {
         await refAction("scrollToRef", ref: ref)
     }
@@ -211,4 +225,11 @@ extension ExtractorBridge: WKScriptMessageHandler {
             handle(message)
         }
     }
+}
+
+/// State of the page's own media element, as reported by the extractor world.
+nonisolated struct PageMediaState: Equatable, Sendable {
+    var paused: Bool
+    var time: Double
+    var duration: Double?
 }

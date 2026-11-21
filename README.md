@@ -81,6 +81,17 @@ Both choices are remembered. Code is monospaced in every style, and all styles m
 
 Reader code blocks are **syntax-highlighted** in the Reader style's own palette. Terminal uses bright ANSI colors, Paper uses soft ink tones, and Minimal is almost monochrome. Highlighting covers about 15 languages. A language is only used when the page declares it. Otherwise the code stays plain.
 
+## Video pages
+
+Pages whose main content is a video (YouTube, Vimeo, TED, WWDC, course sites…) open in the Reader with:
+
+- a **player**: the native player when the page publishes a direct stream, the site's own embedded player when it publishes one, or Tvali's control bar driving the page's video;
+- title, channel, date and duration;
+- **chapters**, also listed in the Outline (press **Return** to jump);
+- the full description and the transcript, when the page has one.
+
+**Space** plays and pauses. The page's own video pauses when the Reader opens.
+
 ## Observation log
 
 The app keeps a **local-only** log of page visits to support evaluating the spike. Nothing is sent anywhere.

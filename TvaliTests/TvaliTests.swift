@@ -447,6 +447,77 @@ struct SyntaxHighlighterTests {
     }
 }
 
+@Suite("Video pages")
+struct VideoTests {
+
+    private func model(video: String) -> String {
+        """
+        {
+          "schemaVersion": "0.1.0", "extractor": { "name": "t", "version": "0" },
+          "revision": 1, "documentKey": "d", "capturedAt": "x",
+          "meta": { "url": "https://www.youtube.com/watch?v=abc", "title": "T", "dir": "ltr" },
+          "classification": { "kind": "video", "confidence": 0.9, "signals": [] },
+          "outline": [], "body": [],
+          "resources": { "links": [], "images": [] },
+          "limits": { "truncated": false, "reasons": [] },
+          "subject": { "video": \(video) }
+        }
+        """
+    }
+
+    @Test("A video subject decodes and the sanitizer drops non-https URLs")
+    func decodeAndSanitize() throws {
+        let json = model(video: """
+        { "title": "Talk", "channel": "Chan", "duration": 75, "poster": "javascript:alert(1)",
+          "directSources": [ { "url": "https://cdn.example/v.m3u8", "type": null }, { "url": "http://cdn.example/v.mp4", "type": "video/mp4" } ],
+          "embedUrl": "http://player.example/embed/1",
+          "chapters": [ { "time": 0, "title": "Intro" }, { "time": 64, "title": "Part 2" } ],
+          "transcript": [ { "time": 7, "text": "Hi" } ], "dominant": true,
+          "ref": { "documentKey": "d", "nodeKey": "n9" } }
+        """)
+        let (page, notes) = try PageModelDecoder.decode(Data(json.utf8))
+        #expect(page.classification.kind == .video)
+        let video = try #require(page.subject?.video)
+        #expect(video.chapters.count == 2)
+        #expect(video.directSources.map(\.url) == ["https://cdn.example/v.m3u8"])
+        #expect(video.embedUrl == nil)
+        #expect(video.poster == nil)
+        #expect(notes.count == 2)
+    }
+
+    @Test("A malformed video subject is dropped, the page still decodes")
+    func malformedSubject() throws {
+        let (page, _) = try PageModelDecoder.decode(Data(model(video: "{ \"title\": 3 }").utf8))
+        #expect(page.subject?.video == nil)
+    }
+
+    @Test("Embed start times for YouTube and Vimeo; app origin is sent to YouTube")
+    func embedStart() {
+        let yt = EmbedStartTime.url(URL(string: "https://www.youtube.com/embed/abc")!, start: 64, autoplay: true)
+        let items = URLComponents(url: yt, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(items.contains(URLQueryItem(name: "start", value: "64")))
+        #expect(items.contains(URLQueryItem(name: "autoplay", value: "1")))
+        #expect(items.first { $0.name == "origin" }?.value?.hasPrefix("https://") == true)
+        let vimeo = EmbedStartTime.url(URL(string: "https://player.vimeo.com/video/1?h=x")!, start: 90, autoplay: true)
+        #expect(vimeo.fragment == "t=90s")
+        #expect(!EmbedStartTime.supports(URL(string: "https://embed.ted.com/talks/x")!))
+    }
+
+    @Test("Time labels")
+    func timeLabels() {
+        #expect(VideoTime.string(0) == "0:00")
+        #expect(VideoTime.string(75) == "1:15")
+        #expect(VideoTime.string(3725) == "1:02:05")
+    }
+
+    @Test("Video pages get the ვიდეო page type")
+    func pageType() {
+        let c = Classification(kind: .video, confidence: 0.9, signals: [])
+        #expect(PageTypeGuesser.guess(url: URL(string: "https://vimeo.com/76979871"), classification: c) == .video)
+        #expect(PageType.video.rawValue == "ვიდეო")
+    }
+}
+
 @Suite("URL input")
 struct URLInputTests {
 

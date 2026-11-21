@@ -1,6 +1,6 @@
 # Plan: content kinds beyond documents
 
-Status: **planning only, no code yet.** Draft written 2026-11-21. Decisions marked **D1…D7** need Lasha.
+Status: **phase 1 (video) implemented 2026-11-21**; the other kinds are still planning. Decisions: see §9.
 
 ## 1. Why
 
@@ -119,3 +119,30 @@ Each phase ends the same way as the milestones did: build, test pages, decisions
 | **D5** | Should the tracking sheet get new page types (ვიდეო, სოციალური / ფიდი, დისკუსია, პროდუქტი, სიახლე…)? Today the CSV matches the sheet's 7 values | yes, decide the exact Georgian labels |
 | **D6** | Which kinds matter most to you day to day? | video, then feeds |
 | **D7** | Should Georgian sites get explicit coverage (news, classifieds, gov)? | yes, 4–5 sites in phase 0 |
+
+## 9. Decisions taken (2026-11-21)
+
+| # | Lasha's answer | What we do |
+|---|---|---|
+| D1 | Use the site's own embed when the site allows it; otherwise build our own shell, whichever works best | Three tiers: **native AVPlayer** for direct streams (mp4/HLS) → **provider embed** (only the URL the site publishes in `og:video` / `embedUrl` / `twitter:player`) in an isolated, cookie-less web view inside our own wrapper page → **our own control shell** that drives the page's `<video>` |
+| D2 | Yes, simple controls: play, pause and similar | `mediaControl` in the extractor world supports play, pause, toggle, seek and skip on the page's own media element, and nothing else. The page video is paused when the Reader opens, so two players never sound at once |
+| D3 | Unsure. Clicking doesn't reload content, and link clicks are allowed anyway | Explained in the reply; awaiting a final answer. Until then, read clipped text and use Reveal & Focus |
+| D4 | Asked for an explanation | Explained in the reply; awaiting a decision |
+| D5 | Keep the sheet small, but add video. Search results are a list and already work | One new page type: **ვიდეო**. No separate `search` kind; it stays `listing` |
+| D6 | Start with video | Phase 1 done (below) |
+
+### Phase 1 result: video
+
+| Page | Kind | Player | Chapters | Transcript |
+|---|---|---|---|---|
+| WWDC24 "What's new in SwiftUI" | video | native HLS (`og:video` .m3u8) | 27 | yes (timed) |
+| TED talk | video | native HLS (`contentUrl`) | — | not in DOM |
+| YouTube (Big Buck Bunny) | video | embed | none (correct) | not in DOM |
+| YouTube (freeCodeCamp Python course) | video | embed | 35 (from description) | not in DOM |
+| Vimeo | video | embed | none (correct) | — |
+| Rust book (control) | document | — | — | — |
+
+Findings from the work:
+
+- **YouTube embeds:** without a referrer they fail with "Error 153", and with youtube.com as the wrapper origin they fail with "Error 152-4". With the app's own origin (`https://<bundle id>`, as YouTube asks native apps to send) the player loads.
+- **Chapter detection:** it works on text nodes, so a timestamp link and its title in another element read as one line. It groups lines by list container and picks the best valid group, one that starts at or before 0:15. It ignores links to other videos (recommendation thumbnails), player chrome and transcripts.

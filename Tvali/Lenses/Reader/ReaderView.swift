@@ -44,11 +44,21 @@ struct ReaderView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: ReaderTokens.Spacing.l) {
                     Color.clear.frame(height: 1).id(ReaderID.top)
-                    ReaderHeader(model: model, live: recentlyUpdated)
+                    ReaderHeader(model: model, live: recentlyUpdated, showsTitle: model.subject?.video == nil)
                     if model.limits.truncated {
                         TruncationBanner(reasons: model.limits.reasons)
                     }
-                    BlockListView(blocks: model.body)
+                    if let video = model.subject?.video {
+                        VideoSection(video: video)
+                        if video.dominant {
+                            // On a video page the rest is secondary (comments, suggestions).
+                            PageRemainder(blocks: model.body)
+                        } else {
+                            BlockListView(blocks: model.body)
+                        }
+                    } else {
+                        BlockListView(blocks: model.body)
+                    }
                     Color.clear.frame(height: ReaderTokens.Spacing.xxl * 2)
                 }
                 // Terminal theme: soft phosphor glow around the text.
@@ -210,6 +220,7 @@ enum ReaderAnchors {
 private struct ReaderHeader: View {
     let model: PageModel
     let live: Bool
+    var showsTitle = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: ReaderTokens.Spacing.s) {
@@ -232,7 +243,7 @@ private struct ReaderHeader: View {
             }
             .animation(.easeOut(duration: 0.2), value: live)
 
-            if !model.meta.title.isEmpty && !titleDuplicatesFirstHeading {
+            if showsTitle && !model.meta.title.isEmpty && !titleDuplicatesFirstHeading {
                 Text(model.meta.title)
                     .font(ReaderTokens.Typography.prose(ReaderTokens.Reader.headingSize(level: 1), weight: .semibold))
                     .foregroundStyle(ReaderTokens.Colors.textPrimary)
@@ -328,4 +339,41 @@ final class ReaderHeadingTracker {
 
 extension EnvironmentValues {
     @Entry var readerHeadingTracker: ReaderHeadingTracker? = nil
+}
+
+// MARK: - Video page remainder
+
+/// The rest of a video page, collapsed by default.
+private struct PageRemainder: View {
+    let blocks: [Block]
+    @State private var expanded = false
+
+    var body: some View {
+        if !blocks.isEmpty {
+            VStack(alignment: .leading, spacing: ReaderTokens.Spacing.l) {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    HStack(spacing: ReaderTokens.Spacing.s) {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text("More from the page")
+                            .font(ReaderTokens.Typography.prose(ReaderTokens.Reader.headingSize(level: 3), weight: .medium))
+                        Text("\(blocks.count) blocks")
+                            .font(ReaderTokens.Typography.chromeSmall)
+                            .foregroundStyle(ReaderTokens.Colors.textMuted)
+                    }
+                    .foregroundStyle(ReaderTokens.Colors.textPrimary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(expanded ? "Hide the rest of the page" : "Show the rest of the page")
+
+                if expanded {
+                    BlockListView(blocks: blocks)
+                }
+            }
+            .padding(.top, ReaderTokens.Spacing.m)
+        }
+    }
 }

@@ -104,6 +104,7 @@ final class BrowserModel: NSObject {
     /// Reader is offered for anything that is not an application and has real content.
     var isReaderAvailable: Bool {
         guard let model = pageModel, model.classification.kind != .application else { return false }
+        if model.subject?.video != nil { return true }
         return model.body.contains { block in
             if case .portal = block { return false }
             return true
@@ -113,13 +114,16 @@ final class BrowserModel: NSObject {
     /// Quiet "Reader available" hint: only for confident documents, only in native view.
     var shouldHintReader: Bool {
         guard viewMode == .native, isReaderAvailable, let model = pageModel else { return false }
-        return model.classification.kind == .document && model.classification.confidence >= 0.5
+        let kind = model.classification.kind
+        return (kind == .document || kind == .video) && model.classification.confidence >= 0.5
     }
 
     /// The live page. Source of truth for everything the lenses show.
     let webView: WKWebView
     /// Bridge to extractor.js running in its isolated content world.
     let extractor = ExtractorBridge()
+    /// Plays the page's video in the Reader (native stream, embed, or page controls).
+    @ObservationIgnored private(set) lazy var video = VideoController(extractor: extractor)
 
     /// Display title: page title, else host, else empty.
     var displayTitle: String {
@@ -311,7 +315,7 @@ final class BrowserModel: NSObject {
     private func decideReaderAfterNavigation(_ model: PageModel) {
         guard viewMode == .reader, keepReaderAfterNavigation else { return }
         switch model.classification.kind {
-        case .document:
+        case .document, .video:
             keepReaderAfterNavigation = false
             readerDecisionTask?.cancel()
         case .application:
@@ -361,6 +365,24 @@ final class BrowserModel: NSObject {
 
     // MARK: Outline
 
+    /// Outline rows: a video's chapters (first, or only on video pages), then headings.
+    var outlineSections: [Section] {
+        guard let model = pageModel else { return [] }
+        guard let video = model.subject?.video, !video.chapters.isEmpty else { return model.outline }
+        let chapters = video.chapters.enumerated().map { index, chapter in
+            Section(
+                heading: [.text("\(VideoTime.string(chapter.time))  \(chapter.title)")],
+                level: 1,
+                anchor: nil,
+                ref: NodeRef(documentKey: model.documentKey, nodeKey: Self.chapterKeyPrefix + String(index)),
+                children: []
+            )
+        }
+        return video.dominant ? chapters : chapters + model.outline
+    }
+
+    static let chapterKeyPrefix = "chapter:"
+
     func toggleOutline() {
         if isOutlineVisible {
             isOutlineVisible = false
@@ -377,7 +399,7 @@ final class BrowserModel: NSObject {
         isOutlineFocused = true
         resignPageFocus()
         if outline.selection == nil {
-            outline.reveal(currentSection, in: pageModel?.outline ?? [])
+            outline.reveal(currentSection, in: outlineSections)
         }
     }
 
@@ -400,6 +422,13 @@ final class BrowserModel: NSObject {
 
     /// Scrolls the visible view (native or Reader) to a section.
     func jump(to ref: NodeRef) {
+        // Chapters seek the video instead of scrolling.
+        if ref.nodeKey.hasPrefix(Self.chapterKeyPrefix),
+           let index = Int(ref.nodeKey.dropFirst(Self.chapterKeyPrefix.count)),
+           let chapters = pageModel?.subject?.video?.chapters, chapters.indices.contains(index) {
+            video.seek(to: chapters[index].time)
+            return
+        }
         log.info("outline: jump to \(ref.nodeKey, privacy: .public) in \(self.viewMode == .reader ? "reader" : "native", privacy: .public)")
         currentSection = ref
         if viewMode == .reader {
@@ -455,6 +484,9 @@ final class BrowserModel: NSObject {
             case .top: requestReaderScroll(.top)
             case .bottom: requestReaderScroll(.bottom)
             case .toggleReader, .escape: leaveReader(cause: .user)
+            case .togglePlay:
+                guard pageModel?.subject?.video != nil else { return false }
+                video.togglePlay()
             case .toggleOutline: toggleOutline()
             case .switchFocus:
                 guard isOutlineVisible else { return false }
@@ -476,7 +508,7 @@ final class BrowserModel: NSObject {
             case .switchFocus:
                 guard isOutlineVisible else { return false }
                 focusOutline()
-            case .escape, .collapse, .expand, .activate, .chooseReason:
+            case .escape, .collapse, .expand, .activate, .chooseReason, .togglePlay:
                 return false // the page may use these
             }
             return true
@@ -484,7 +516,7 @@ final class BrowserModel: NSObject {
     }
 
     private func performInOutline(_ action: KeyAction) -> Bool {
-        let sections = pageModel?.outline ?? []
+        let sections = outlineSections
         switch action {
         case .lineDown: outline.move(1, in: sections, current: currentSection)
         case .lineUp: outline.move(-1, in: sections, current: currentSection)
@@ -502,7 +534,7 @@ final class BrowserModel: NSObject {
         case .escape, .switchFocus: focusContent()
         case .toggleOutline: toggleOutline()
         case .toggleReader: toggleReader()
-        case .chooseReason: return false
+        case .chooseReason, .togglePlay: return false
         }
         return true
     }
@@ -560,7 +592,7 @@ final class BrowserModel: NSObject {
         let mode = viewMode == .reader ? "reader" : "native"
         let selection = outline.selection ?? "-"
         let current = currentSection?.nodeKey ?? "-"
-        let rows = outline.rows(for: pageModel?.outline ?? []).count
+        let rows = outline.rows(for: outlineSections).count
         let context = String(describing: keyContext(firstResponder: responder))
         log.notice("state: mode=\(mode, privacy: .public) outlineVisible=\(self.isOutlineVisible) outlineFocused=\(self.isOutlineFocused) selection=\(selection, privacy: .public) current=\(current, privacy: .public) rows=\(rows) addressFocused=\(self.isAddressFieldFocused) editable=\(self.isEditableFocused) responder=\(responderName, privacy: .public) context=\(context, privacy: .public)")
     }
@@ -601,6 +633,7 @@ final class BrowserModel: NSObject {
         extractionNotes = notes
         extractionError = nil
         outline.sync(documentKey: model.documentKey)
+        video.attach(model.subject?.video, pageURL: URL(string: model.meta.url))
         recordVisit(for: model)
         decideReaderAfterNavigation(model)
 
@@ -622,6 +655,7 @@ final class BrowserModel: NSObject {
     }
 
     private func clearExtraction() {
+        video.detach()
         currentSection = nil
         outline.sync(documentKey: nil)
         pageModel = nil

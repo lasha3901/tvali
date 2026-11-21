@@ -16,6 +16,7 @@ nonisolated enum PageType: String, Codable, CaseIterable, Sendable {
     case qa = "Q&A / ფორუმი"
     case spec = "spec / changelog"
     case wiki = "wiki"
+    case video = "ვიდეო"
     case other = "სხვა"
 }
 
@@ -135,6 +136,9 @@ nonisolated enum PageTypeGuesser {
             || host == "dev.to" || host.hasSuffix("substack.com") || signals.contains("blogposting")
             || signals.contains("newsarticle") {
             return .blog
+        }
+        if classification?.kind == .video {
+            return .video
         }
         if classification?.kind == .document {
             return .docs

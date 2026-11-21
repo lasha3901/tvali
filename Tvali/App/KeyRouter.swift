@@ -27,6 +27,7 @@ nonisolated enum KeyAction: Equatable, Sendable {
     case escape        // Esc
     case switchFocus   // Tab (outline ↔ content)
     case chooseReason(Int) // 1–4 while the return-reason chip is visible
+    case togglePlay        // Space on a video page in the Reader
 }
 
 /// The key map. Edit here to rebind: keys are `charactersIgnoringModifiers`
@@ -55,6 +56,7 @@ nonisolated enum KeyMap {
         36: .activate,  // Return
         76: .activate,  // keypad Enter
         48: .switchFocus, // Tab
+        49: .togglePlay,  // Space
     ]
 
     /// Physical key positions (ANSI) → US letters, used when the active input

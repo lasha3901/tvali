@@ -37,6 +37,61 @@ nonisolated struct PageModel: Decodable, Sendable {
     let trigger: String?
     /// False when the extractor re-ran but the body was identical.
     let changed: Bool?
+    /// Kind-specific content beyond the body (v0.2, optional): the page's video.
+    var subject: Subject?
+}
+
+// MARK: - Subject (kind-specific content)
+
+nonisolated struct Subject: Decodable, Sendable {
+    var video: VideoSubject?
+
+    private enum CodingKeys: String, CodingKey { case video }
+
+    init(video: VideoSubject?) { self.video = video }
+
+    /// Tolerant: a malformed video subject is dropped, never fatal.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        video = try? c.decodeIfPresent(VideoSubject.self, forKey: .video)
+    }
+}
+
+nonisolated struct VideoSubject: Decodable, Sendable {
+    let title: String
+    let channel: String?
+    let published: String?
+    /// Seconds.
+    let duration: Double?
+    let description: String?
+    var poster: String?
+    /// Direct media URLs (mp4 / HLS) the Reader can play natively.
+    var directSources: [VideoSource]
+    /// The player the site publishes for embedding (https only).
+    var embedUrl: String?
+    let provider: String?
+    let chapters: [VideoChapter]
+    let transcript: [TranscriptLine]
+    /// True when the video is the point of the page.
+    let dominant: Bool
+    /// The page's own <video> element, for play/pause/seek.
+    let ref: NodeRef?
+}
+
+nonisolated struct VideoSource: Decodable, Sendable, Hashable {
+    let url: String
+    let type: String?
+}
+
+nonisolated struct VideoChapter: Decodable, Sendable, Hashable {
+    /// Seconds from the start.
+    let time: Double
+    let title: String
+}
+
+nonisolated struct TranscriptLine: Decodable, Sendable {
+    let time: Double?
+    let text: String
 }
 
 nonisolated struct ExtractorInfo: Decodable, Sendable {
@@ -70,7 +125,7 @@ nonisolated struct Classification: Decodable, Sendable {
 }
 
 nonisolated enum PageKind: String, Decodable, Sendable {
-    case document, listing, application, unknown
+    case document, listing, application, video, unknown
 
     init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)

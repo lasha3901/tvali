@@ -48,11 +48,11 @@ Not tested yet. Phase 0 captures a PageModel for each and records what breaks. U
 
 | # | Kind | Site | Example URL | What to check |
 |---|---|---|---|---|
-| P1 | video | YouTube | https://www.youtube.com/watch?v=dQw4w9WgXcQ | VideoObject / og:video, title, channel, chapters, description, transcript in DOM? |
-| P2 | video | Vimeo | https://vimeo.com/76979871 | embed URL, direct sources? |
-| P3 | video | TED | https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity | transcript page |
+| P1 | video | YouTube | https://www.youtube.com/watch?v=rfscVS0vtbw | ✓ phase 1: embed, 35 chapters, full description |
+| P2 | video | Vimeo | https://vimeo.com/76979871 | ✓ phase 1: embed |
+| P3 | video | TED | https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity | ✓ phase 1: native HLS; transcript not in DOM |
 | P4 | video | news clip (BBC) | https://www.bbc.com/news/videos | video inside an article |
-| P5 | video | course (Apple WWDC) | https://developer.apple.com/videos/play/wwdc2024/10144/ | chapters, transcript, code snippets |
+| P5 | video | course (Apple WWDC) | https://developer.apple.com/videos/play/wwdc2024/10144/ | ✓ phase 1: native HLS, 27 chapters, timed transcript |
 | P6 | audio | podcast episode | https://podcasts.apple.com/ (any episode) | AudioObject, notes, chapters |
 | P7 | feed | Facebook | https://www.facebook.com/ (logged in) | role=feed/article, infinite scroll, "See more" |
 | P8 | feed | X / Twitter | https://x.com/ (any profile) | article items, threads, login wall |

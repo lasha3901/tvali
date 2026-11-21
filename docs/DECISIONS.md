@@ -114,3 +114,16 @@ One line each: decision — reason — date.
 - **No guessing:** only the language the extractor found (from classes/data attributes) is used; unknown or missing → plain text. Blocks over 30 000 characters stay plain — 2026-11-20
 - Each style has its own palette, part of `Theme`: Modern (Tokyo-Night-like), Minimal (near-monochrome, keywords carried by weight), Terminal (bright ANSI hues, bold keywords, upright comments), Paper (soft ink tones, dark enough for the light ground). The Reader style's palette is used, so it follows the Reader slot — 2026-11-20
 - Every syntax color is unit-tested for WCAG AA (≥ 4.5:1) against its style's code background (Paper's diff green failed at 4.3 and was darkened) — 2026-11-20
+
+## Video pages (phase 1 of PLAN-CONTENT-KINDS, 2026-11-21)
+
+- **Brief change, by Lasha:** site-agnostic *content kinds* are added; `video` is the first one. Detected from standard signals: JSON-LD `VideoObject`, `og:type video.*`, and a dominant `<video>` covering at least 15% of the viewport. No site code — 2026-11-21
+- PageModel gains an optional `subject.video`: title, channel, published, duration, description, poster, direct sources, embed URL, provider, chapters, transcript, dominant and ref. Old lenses ignore it, a malformed subject is dropped, and the sanitizer keeps only https URLs — 2026-11-21
+- **Player tiers (D1):** (1) native AVPlayer for direct mp4/HLS; (2) the provider's embed in an isolated web view with a non-persistent data store, no extractor, no message handlers, and wrapper origin `https://<bundle id>`. Navigations out of the player open in the main browser; (3) our own control bar for the page's `<video>`, with "Watch in page" — 2026-11-21
+- **Rule change (D2):** lenses may now play, pause and seek the page's own media element through `mediaControl`. This is the only new privilege; no clicks are simulated — 2026-11-21
+- **Rule change (D1):** the embed is the provider's player, not page HTML. The URL must come from the site's own embed metadata, so the site has opted into being embedded — 2026-11-21
+- Chapters come from JSON-LD `hasPart` Clips first, then from DOM timestamp lines (see the plan, §9). Transcripts are read only when already in the DOM; we never click to open them — 2026-11-21
+- On video pages the rest of the page (comments, suggestions) is collapsed under "More from the page"; the Outline shows chapters, and Enter seeks. Space plays/pauses in the Reader — 2026-11-21
+- Seeking in embeds reloads the player with a start time (YouTube `start=`, Vimeo `#t=`); other providers' embeds can't seek and the chapter rows are disabled — 2026-11-21
+- New page type `ვიდეო` (D5); search results stay `listing` — 2026-11-21
+- Playback identity is title + primary URL, so later page revisions (more sources, more transcript) don't restart the player — 2026-11-21
