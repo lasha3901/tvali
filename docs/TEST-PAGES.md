@@ -66,7 +66,7 @@ Automated with `SmokePages` (TvaliTests/SmokePages.swift): each page is loaded i
 
 ## Popular sites (see `PLAN-CONTENT-KINDS.md`)
 
-Phase 0 results are in `PHASE0-FINDINGS.md`. URLs are examples; any page of the same kind works.
+Phase 0 results are in `PHASE0-FINDINGS.md`. The full categorized list of sites to test is in `TEST-SITES.md`. URLs are examples; any page of the same kind works.
 
 | # | Kind | Site | Example URL | What to check |
 |---|---|---|---|---|
