@@ -44,8 +44,10 @@ struct VideoSection: View {
     }
 
     private var currentTime: Double? {
-        if case .page = controller.mode { return controller.pageState?.time }
-        return nil
+        switch controller.mode {
+        case .page, .live: controller.pageState?.time
+        default: nil
+        }
     }
 
     // MARK: Player
@@ -72,6 +74,11 @@ struct VideoSection: View {
             .background(Color.black)
             .clipShape(RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium))
             .accessibilityLabel("Embedded video player: \(video.title)")
+        case .live:
+            LiveWindowSlot(browser: browser)
+                .aspectRatio(controller.liveAspect, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: ReaderTokens.Radius.medium))
+                .accessibilityLabel("Video player: \(video.title)")
         case .page(let ref):
             PagePlayerShell(video: video, ref: ref)
         case .none:
@@ -104,6 +111,7 @@ struct VideoSection: View {
         case .native: parts.append("native stream")
         case .embed(let url): parts.append("player: \(url.host() ?? "embed")")
         case .page: parts.append("page player")
+        case .live: parts.append("original player")
         case .none: break
         }
         return parts.joined(separator: "  ·  ")

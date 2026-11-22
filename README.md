@@ -85,7 +85,7 @@ Reader code blocks are **syntax-highlighted** in the Reader style's own palette.
 
 Pages whose main content is a video (YouTube, Vimeo, TED, WWDC, course sites…) open in the Reader with:
 
-- a **player**: the native player when the page publishes a direct stream, the site's own embedded player when it publishes one, or Tvali's control bar driving the page's video;
+- the **page's own player**, cut out of the live page. It is the same player, so playback doesn't stop when you switch between Reader and page, and its controls, quality and subtitles are the site's. When the page has no visible player, Tvali falls back to the native player for a direct stream, then to the site's embedded player, then to its own control bar;
 - title, channel, date and duration;
 - **chapters**, also listed in the Outline (press **Return** to jump);
 - the full description and the transcript, when the page has one.

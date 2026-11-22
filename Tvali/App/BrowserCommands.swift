@@ -87,6 +87,11 @@ struct BrowserCommands: Commands {
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
 
+            Button("Snapshot Live Window") {
+                browser.snapshotLiveWindow()
+            }
+            .keyboardShortcut("w", modifiers: [.command, .shift, .option])
+
             Button("Log Lens State") {
                 browser.logLensState()
             }

@@ -146,3 +146,7 @@ Findings from the work:
 
 - **YouTube embeds:** without a referrer they fail with "Error 153", and with youtube.com as the wrapper origin they fail with "Error 152-4". With the app's own origin (`https://<bundle id>`, as YouTube asks native apps to send) the player loads.
 - **Chapter detection:** it works on text nodes, so a timestamp link and its title in another element read as one line. It groups lines by list container and picks the best valid group, one that starts at or before 0:15. It ignores links to other videos (recommendation thumbnails), player chrome and transcripts.
+
+### Phase 1b: live window (2026-11-21)
+
+Lasha saw two players: the page's own player and the Reader's embed or native player, so playback restarted on every switch. The Reader now shows the **page's own player** in a window cut out of the live page, with no second player. The earlier tiers remain as fallbacks. Details are in DECISIONS.md.

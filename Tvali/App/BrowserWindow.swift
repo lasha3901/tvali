@@ -24,7 +24,7 @@ struct BrowserWindow: View {
                 }
 
                 ZStack {
-                    WebView(webView: browser.webView)
+                    WebView(browser: browser)
 
                     if browser.url == nil && browser.loadError == nil {
                         StartView()

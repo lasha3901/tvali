@@ -273,6 +273,7 @@ final class BrowserModel: NSObject {
         if cause == .user { recordReturnToNative() }
         readerDecisionTask?.cancel()
         keepReaderAfterNavigation = false
+        bringWebViewHome()
         viewMode = .native
         if !isOutlineFocused { focusPage() }
         // Keep the reading position: if the Reader moved to another section, follow it.
@@ -300,6 +301,7 @@ final class BrowserModel: NSObject {
                 if entry.returnReason == nil { entry.returnReason = .interaction }
             }
         }
+        bringWebViewHome()
         viewMode = .native
         keepReaderAfterNavigation = false
         Task {
@@ -344,6 +346,87 @@ final class BrowserModel: NSObject {
     /// Asks the UI to move keyboard focus into the address field.
     func requestAddressFocus() {
         addressFocusRequest += 1
+    }
+
+    // MARK: Web view placement (main area ↔ Reader live window)
+
+    @ObservationIgnored private weak var mainHost: WebViewContainer?
+    @ObservationIgnored private weak var liveHost: WebViewContainer?
+    /// Size of the main area: the web view keeps it in the live window, so the page doesn't re-layout.
+    @ObservationIgnored private var mainSize = NSSize(width: 1100, height: 700)
+    @ObservationIgnored private var livePositionTask: Task<Void, Never>?
+    @ObservationIgnored private var liveCloseObserver: NSObjectProtocol?
+
+    func registerMainHost(_ container: WebViewContainer) {
+        mainHost = container
+        if liveCloseObserver == nil {
+            liveCloseObserver = NotificationCenter.default.addObserver(
+                forName: .tvaliLiveWindowDidClose, object: nil, queue: .main
+            ) { [weak self] note in
+                nonisolated(unsafe) let object = note.object
+                MainActor.assumeIsolated {
+                    guard let self, let container = object as? WebViewContainer, container === self.liveHost else { return }
+                    self.bringWebViewHome()
+                }
+            }
+        }
+        if liveHost == nil { bringWebViewHome() }
+    }
+
+    func mainHostDidLayout(_ size: NSSize) {
+        if size.width > 0 && size.height > 0 { mainSize = size }
+        if liveHost == nil, webView.superview === mainHost {
+            webView.frame = CGRect(origin: .zero, size: size)
+        }
+    }
+
+    /// The Reader's live window appeared or resized: move the page into it and crop to the player.
+    func liveWindowDidLayout(_ container: WebViewContainer) {
+        guard case .live = video.mode, container.bounds.width > 10 else { return }
+        if liveHost !== container {
+            liveHost = container
+            (webView as? TvaliWebView)?.isInLiveWindow = true
+            webView.autoresizingMask = []
+            container.addSubview(webView)        // moves it; it never leaves the window
+            webView.frame = CGRect(origin: .zero, size: mainSize)
+        }
+        livePositionTask?.cancel()
+        livePositionTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(30))
+            guard let self, !Task.isCancelled, self.liveHost === container else { return }
+            var placed = await self.video.positionLiveWindow(webView: self.webView, in: container)
+            if !placed {
+                // The player element may have been replaced: re-extract for a fresh ref, try once more.
+                await self.extractor.requestExtraction()
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled, self.liveHost === container else { return }
+                placed = await self.video.positionLiveWindow(webView: self.webView, in: container)
+            }
+            if !placed {
+                // No measurable player: fall back to the next tier (native stream, embed, controls).
+                self.bringWebViewHome()
+                self.video.fallBackFromLiveWindow()
+                return
+            }
+            // Keep it aligned if the page shifts (late layout, banners, theater mode).
+            while !Task.isCancelled, self.liveHost === container {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, self.liveHost === container else { return }
+                _ = await self.video.positionLiveWindow(webView: self.webView, in: container, recenter: false)
+            }
+        }
+    }
+
+    /// Puts the web view back into the main area at full size and normal zoom.
+    func bringWebViewHome() {
+        livePositionTask?.cancel()
+        liveHost = nil
+        (webView as? TvaliWebView)?.isInLiveWindow = false
+        guard let mainHost else { return }
+        if webView.magnification != 1 { webView.setMagnification(1, centeredAt: .zero) }
+        if webView.superview !== mainHost { mainHost.addSubview(webView) }
+        webView.frame = mainHost.bounds
+        webView.autoresizingMask = [.width, .height]
     }
 
     /// Moves keyboard focus back onto the page.
@@ -583,6 +666,32 @@ final class BrowserModel: NSObject {
             model.viewMode = .reader
         }
         return model
+    }
+
+    /// Development aid (⌥⌘⇧W): snapshot of what the live window shows → clipboard (PNG).
+    /// Without a live window: snapshot of the whole visible page.
+    func snapshotLiveWindow() {
+        let rect: CGRect
+        if let liveHost, webView.superview === liveHost {
+            rect = liveHost.convert(liveHost.bounds, to: webView)
+        } else {
+            rect = webView.bounds
+        }
+        let configuration = WKSnapshotConfiguration()
+        configuration.rect = rect
+        webView.takeSnapshot(with: configuration) { [weak self] image, error in
+            MainActor.assumeIsolated {
+                guard let image, let tiff = image.tiffRepresentation,
+                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+                    log.error("snapshot failed: \(error?.localizedDescription ?? "-", privacy: .public)")
+                    return
+                }
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setData(png, forType: .png)
+                log.notice("snapshot \(Int(rect.width))x\(Int(rect.height)) at \(Int(rect.minX)),\(Int(rect.minY)) live=\(self?.liveHost != nil)")
+            }
+        }
     }
 
     /// Development aid (⌥⌘⇧S): writes lens / focus state to the log.
@@ -903,6 +1012,7 @@ extension BrowserModel: WKNavigationDelegate {
         clearExtraction()
         // Default for every new page is native, unless the Reader itself started this navigation.
         if viewMode == .reader && !keepReaderAfterNavigation {
+            bringWebViewHome()
             viewMode = .native
         }
         refreshState()

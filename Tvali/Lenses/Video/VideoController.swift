@@ -2,9 +2,11 @@
 //  VideoController.swift
 //  Tvali
 //
-//  Drives the video on a video page from the Reader. Three ways, best first
-//  (decision D1, see docs/PLAN-CONTENT-KINDS.md):
+//  Drives the video on a video page from the Reader. Best first
+//  (decisions D1/D2, see docs/PLAN-CONTENT-KINDS.md):
 //
+//  0. live    — the page's own player, shown in a window cut out of the live
+//               page (no second player; playback continues when switching).
 //  1. native  — the page publishes a direct stream (mp4 / HLS): AVPlayer.
 //  2. embed   — the page publishes an embed player (og:video, embedUrl):
 //               an isolated, cookie-less web view inside our own wrapper.
@@ -14,6 +16,7 @@
 
 import AVFoundation
 import Foundation
+import WebKit
 import Observation
 import OSLog
 
@@ -25,6 +28,7 @@ final class VideoController {
 
     enum Mode: Equatable {
         case none
+        case live(NodeRef)
         case native(URL)
         case embed(URL)
         case page(NodeRef)
@@ -34,10 +38,14 @@ final class VideoController {
     private(set) var subject: VideoSubject?
     /// The page's own video state (page mode).
     private(set) var pageState: PageMediaState?
+    /// Width ÷ height of the page player, so the live window matches it (no page around it).
+    private(set) var liveAspect: CGFloat = 16.0 / 9.0
     /// Each new value reloads the embedded player.
     private(set) var embedLoad = EmbedLoad(token: 0, start: 0, autoplay: false)
 
     @ObservationIgnored private(set) var player: AVPlayer?
+    /// True while the Reader shows this video.
+    @ObservationIgnored private var readerVisible = false
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private weak var extractor: ExtractorBridge?
 
@@ -67,11 +75,38 @@ final class VideoController {
         // Same video (a new revision of the page): keep playback as is.
         if let current = self.subject, Self.identity(current) == Self.identity(subject), mode != .none {
             self.subject = subject
+            if case .live = mode, let ref = subject.ref {
+                // Players often replace their <video> element after the first load.
+                mode = .live(ref)
+            } else if !readerVisible, subject.dominant, let ref = subject.ref {
+                // The page's player appeared later than its metadata (TED): prefer it.
+                player?.pause()
+                player = nil
+                mode = .live(ref)
+                log.info("video: upgraded to live(page player)")
+            }
             return
         }
         detach()
         self.subject = subject
 
+        // The page's own, visible player first.
+        if subject.dominant, let ref = subject.ref {
+            mode = .live(ref)
+            log.info("video: live(page player) chapters=\(subject.chapters.count) title=\(subject.title, privacy: .public)")
+            return
+        }
+        setUpFallback(subject)
+    }
+
+    /// The live window couldn't find the player on screen: use the next tier.
+    func fallBackFromLiveWindow() {
+        guard case .live = mode, let subject else { return }
+        log.info("video: live window unavailable, falling back")
+        setUpFallback(subject)
+    }
+
+    private func setUpFallback(_ subject: VideoSubject) {
         if let direct = subject.directSources.first.flatMap({ URL(string: $0.url) }) {
             let player = AVPlayer(url: direct)
             player.automaticallyWaitsToMinimizeStalling = true
@@ -108,11 +143,12 @@ final class VideoController {
 
     /// Called when the Reader opens: avoid two videos playing at once.
     func readerDidAppear() {
+        readerVisible = true
         guard let ref = subject?.ref else { return }
         switch mode {
         case .native, .embed:
             Task { _ = await extractor?.mediaControl(ref, action: "pause") }
-        case .page(let pageRef):
+        case .page(let pageRef), .live(let pageRef):
             startPolling(pageRef)
         case .none:
             break
@@ -121,6 +157,7 @@ final class VideoController {
 
     /// Called when the Reader closes: our players stop; the page video is left alone.
     func readerDidDisappear() {
+        readerVisible = false
         player?.pause()
         pollTask?.cancel()
         pollTask = nil
@@ -138,7 +175,7 @@ final class VideoController {
         case .native:
             guard let player else { return }
             if player.timeControlStatus == .paused { player.play() } else { player.pause() }
-        case .page(let ref):
+        case .page(let ref), .live(let ref):
             control(ref, "toggle")
         case .embed, .none:
             break // the embedded player has its own controls
@@ -151,7 +188,7 @@ final class VideoController {
             guard let player else { return }
             let target = max(0, player.currentTime().seconds + seconds)
             player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
-        case .page(let ref):
+        case .page(let ref), .live(let ref):
             control(ref, "skip", seconds)
         case .embed, .none:
             break
@@ -168,7 +205,7 @@ final class VideoController {
             player.play()
         case .embed:
             embedLoad = EmbedLoad(token: embedLoad.token + 1, start: seconds, autoplay: true)
-        case .page(let ref):
+        case .page(let ref), .live(let ref):
             control(ref, "seek", seconds)
             control(ref, "play")
         case .none:
@@ -179,10 +216,54 @@ final class VideoController {
     /// Whether chapter clicks can move playback in the current mode.
     var canSeek: Bool {
         switch mode {
-        case .native, .page: true
+        case .native, .page, .live: true
         case .embed(let url): EmbedStartTime.supports(url)
         case .none: false
         }
+    }
+
+    // MARK: Live window
+
+    /// Zooms and offsets the live page so its player fills `container`.
+    /// Returns false when the player can't be measured (hidden, gone).
+    func positionLiveWindow(webView: WKWebView, in container: NSView, recenter: Bool = true) async -> Bool {
+        guard case .live(let ref) = mode, let extractor else { return false }
+        let slot = container.bounds.size
+        guard slot.width > 10, slot.height > 10 else { return true }
+
+        if recenter, webView.magnification != 1 { webView.setMagnification(1, centeredAt: .zero) }
+        guard let measured = await extractor.mediaRect(ref, center: recenter), measured.width > 0, measured.height > 0 else {
+            return false
+        }
+        // getBoundingClientRect is in CSS px, unaffected by magnification.
+        let first = measured
+
+        // The window takes the player's shape (clamped 4:3 … 21:9); the slot re-lays out when it changes.
+        let aspect = min(21.0 / 9.0, max(4.0 / 3.0, first.width / first.height))
+        if abs(aspect - liveAspect) > 0.02 {
+            liveAspect = aspect
+            return true
+        }
+        let fit = min(slot.width / first.width, slot.height / first.height)
+        let magnification = min(4, max(0.25, fit))
+        // Re-checks only touch the zoom when it really changed (avoids flicker).
+        if recenter || abs(webView.magnification - magnification) > 0.01 {
+            webView.setMagnification(magnification, centeredAt: .zero)
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        guard case .live = mode, let rect = await extractor.mediaRect(ref, center: false) else { return false }
+
+        // Element position in web view points: CSS px relative to the visual viewport × scale.
+        let scale = rect.scale > 0 ? rect.scale : magnification
+        let x = (rect.x - rect.viewportLeft) * scale
+        let y = (rect.y - rect.viewportTop) * scale
+        let width = rect.width * scale
+        let height = rect.height * scale
+        let origin = CGPoint(x: (slot.width - width) / 2 - x, y: (slot.height - height) / 2 - y)
+        let moved = abs(origin.x - webView.frame.origin.x) > 0.5 || abs(origin.y - webView.frame.origin.y) > 0.5
+        webView.setFrameOrigin(origin)
+        if recenter || moved { log.info("video: live window slot=\(Int(slot.width))x\(Int(slot.height)) player=\(Int(first.width))x\(Int(first.height)) zoom=\(scale, format: .fixed(precision: 2)) at \(Int(x)),\(Int(y))") }
+        return true
     }
 
     // MARK: Page mode

@@ -79,6 +79,20 @@ final class ExtractorBridge: NSObject {
         )
     }
 
+    /// Where the page's player is (for the live window). `center` scrolls it into view first.
+    func mediaRect(_ ref: NodeRef, center: Bool) async -> PageMediaRect? {
+        let body = "return window.__tvali ? window.__tvali.mediaRect(documentKey, nodeKey, center) : null;"
+        guard let result = try? await call(body, arguments: [
+            "documentKey": ref.documentKey, "nodeKey": ref.nodeKey, "center": center,
+        ]), let d = result as? [String: Any], d["ok"] as? Bool == true else { return nil }
+        func num(_ key: String) -> Double { (d[key] as? NSNumber)?.doubleValue ?? 0 }
+        return PageMediaRect(
+            x: num("x"), y: num("y"), width: num("width"), height: num("height"),
+            viewportLeft: num("viewportLeft"), viewportTop: num("viewportTop"),
+            scale: d["scale"] == nil ? 1 : num("scale")
+        )
+    }
+
     func scroll(to ref: NodeRef) async -> RefActionResult {
         await refAction("scrollToRef", ref: ref)
     }
@@ -232,4 +246,10 @@ nonisolated struct PageMediaState: Equatable, Sendable {
     var paused: Bool
     var time: Double
     var duration: Double?
+}
+
+/// The page player's rect in layout-viewport CSS pixels, plus the visual viewport.
+nonisolated struct PageMediaRect: Equatable, Sendable {
+    var x: Double, y: Double, width: Double, height: Double
+    var viewportLeft: Double, viewportTop: Double, scale: Double
 }

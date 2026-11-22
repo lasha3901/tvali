@@ -1590,6 +1590,30 @@
       return best;
     }
 
+    /**
+     * Where the page's player is, for the Reader's live window: the element's
+     * rect in layout-viewport CSS pixels plus the visual viewport (offset and
+     * scale reflect WebKit magnification). `center` scrolls it into view first.
+     */
+    function mediaRect(documentKey, nodeKey, center) {
+      var resolved = resolveRef(documentKey, nodeKey);
+      if (resolved.error) return { ok: false, reason: resolved.error };
+      var el = resolved.element;
+      if (center) {
+        try { el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' }); } catch (e) { el.scrollIntoView(); }
+      }
+      var r = el.getBoundingClientRect();
+      var vv = win.visualViewport;
+      return {
+        ok: r.width > 0 && r.height > 0,
+        x: r.left, y: r.top, width: r.width, height: r.height,
+        viewportLeft: vv ? vv.offsetLeft : 0,
+        viewportTop: vv ? vv.offsetTop : 0,
+        scale: vv ? vv.scale : 1,
+        innerWidth: win.innerWidth, innerHeight: win.innerHeight
+      };
+    }
+
     /** Page-media control (play, pause, seek) — the lens drives the page's own <video>. */
     function mediaControl(documentKey, nodeKey, action, value) {
       var resolved = resolveRef(documentKey, nodeKey);
@@ -1978,6 +2002,7 @@
       scrollToRef: scrollToRef,
       revealRef: revealRef,
       mediaControl: mediaControl,
+      mediaRect: mediaRect,
       debugChapters: debugChapters,
       currentHeading: currentHeading,
       scrollPage: scrollPage,
@@ -2104,6 +2129,7 @@
     currentHeading: function (offset) { return extractor.currentHeading(offset); },
     scrollPage: function (action) { return extractor.scrollPage(action); },
     mediaControl: function (documentKey, nodeKey, action, value) { return extractor.mediaControl(documentKey, nodeKey, action, value); },
+    mediaRect: function (documentKey, nodeKey, center) { return extractor.mediaRect(documentKey, nodeKey, center); },
     isEditableFocused: function () { return extractor.activeEditable(); },
     documentKey: function () { return extractor.documentKey; },
     /** Exposed for development probes only. */
