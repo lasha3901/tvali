@@ -61,3 +61,21 @@ Run with `SmokePages` (`TVALI_SMOKE=popular`, see `TvaliTests/SmokePages.swift`)
 | F4 | Drop ad iframes (`3rd party ad content`, known ad hosts) like ad slots | TED, Reuters, AllRecipes |
 
 Feeds, discussions, recipes and products stay in phases 2 and 3. A logged-in pass over Facebook, LinkedIn and X has to be done in the app itself, since the smoke run has no cookies.
+
+## After F1–F4 (2026-11-22)
+
+All four fixes are in `extractor.js`, covered by `ClassificationFixTests` on fixture HTML, and checked with a second smoke run over all 43 pages.
+
+| Fix | What changed | Result |
+|---|---|---|
+| F1 | `video` only when the video is the subject: `og:type video.*`, or one large player near the top plus exactly one published `VideoObject` or `og:video`. The signal records why (`:og-type`, `:player`, `:published`) | Reuters and Interpressnews → listing. YouTube, Vimeo, TED (og-type) and WWDC (player) stay video |
+| F2 | Results pattern: at least 6 "teasers" (a heading or paragraph that is almost all one link), at least as many teasers as prose paragraphs, and ≤ 1 code block → `listing` | Google and DuckDuckGo → listing. Docs pages unchanged; DocC (3 code blocks) stays a document |
+| F3 | `document` needs ≥ 500 characters of body text | SS.ge challenge page → unknown, no Reader |
+| F4 | Ad iframes are dropped: by label (`ad`, `advert`, `sponsored`) or by known ad host | ad frames gone on TED, Reuters and AllRecipes; the react.dev sandboxes stay |
+
+The 13 spike pages are unchanged: 12 documents with the Reader, and Maps native.
+
+**Still wrong, left for later:**
+- **MyHome.ge** stays a document. Its cards are not links, so neither link density nor teasers see a listing.
+- **Mastodon** stays a document. Feeds are phase 2.
+- **GitHub issue** stays a listing. Discussions are phase 2.

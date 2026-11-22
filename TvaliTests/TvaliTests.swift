@@ -624,3 +624,66 @@ struct SeeMoreTests {
         #expect(!text.contains("Icon label."))
     }
 }
+
+@Suite("Classification fixes (F1–F4)")
+@MainActor
+struct ClassificationFixTests {
+    private func kind(_ model: [String: Any]) -> String? {
+        (model["classification"] as? [String: Any])?["kind"] as? String
+    }
+
+    private static let prose = String(repeating: "This sentence is ordinary prose about the topic of the page. ", count: 12)
+
+    @Test("F1: a homepage with several clips is not a video page; og:type video.* still is")
+    func videoNeedsToBeTheSubject() async throws {
+        let clips = (1...3).map { _ in "<video width=\"640\" height=\"360\" src=\"https://example.com/a.mp4\"></video>" }.joined()
+        let teasers = (1...8).map { "<h3><a href=\"/story/\($0)\">Headline number \($0) about something</a></h3>" }.joined()
+        let homepage = try await ExtractorHarness.extract(
+            "<html><body><main>\(clips)\(teasers)</main></body></html>")
+        #expect(kind(homepage) != "video")
+
+        let watch = try await ExtractorHarness.extract("""
+            <html><head><meta property="og:type" content="video.other"></head>
+            <body><main><video width="900" height="500" src="https://example.com/a.mp4"></video><h1>Talk</h1><p>\(Self.prose)</p></main></body></html>
+            """)
+        #expect(kind(watch) == "video")
+    }
+
+    @Test("F2: a results page is a listing; a document with code is not")
+    func resultsAreListings() async throws {
+        let results = (1...10).map {
+            "<div><h3><a href=\"https://site\($0).example/page\">Result title number \($0)</a></h3><p>Short snippet for result \($0).</p></div>"
+        }.joined()
+        let page = try await ExtractorHarness.extract(
+            "<html><body><main><h1>Results</h1>\(results)<p>\(Self.prose)</p></main></body></html>")
+        #expect(kind(page) == "listing")
+
+        let code = "<pre><code>let x = 1</code></pre><pre><code>let y = 2</code></pre>"
+        let doc = try await ExtractorHarness.extract(
+            "<html><body><main><h1>API</h1><h2>Topics</h2>\(results)\(code)<p>\(Self.prose)</p></main></body></html>")
+        #expect(kind(doc) == "document")
+    }
+
+    @Test("F3: a challenge page with headings but no text is not a document")
+    func challengePage() async throws {
+        let page = try await ExtractorHarness.extract("""
+            <html><body><main class="content"><h1>Just a moment...</h1><h2>Checking your browser</h2><p>This takes a few seconds.</p></main></body></html>
+            """)
+        #expect(kind(page) != "document")
+    }
+
+    @Test("F4: ad iframes are dropped, other embeds stay as portals")
+    func adFrames() async throws {
+        let model = try await ExtractorHarness.extract("""
+            <html><body><main><h1>Post</h1><p>\(Self.prose)</p>
+            <iframe title="3rd party ad content" src="https://example.com/x" width="300" height="250"></iframe>
+            <iframe src="https://securepubads.g.doubleclick.net/x" width="300" height="250"></iframe>
+            <iframe title="Sandbox Preview" src="https://codesandbox.io/embed/x" width="600" height="400"></iframe>
+            </main></body></html>
+            """)
+        let text = try ExtractorHarness.bodyText(model)
+        #expect(!text.contains("ad content"))
+        #expect(!text.contains("doubleclick"))
+        #expect(text.contains("Sandbox Preview"))
+    }
+}

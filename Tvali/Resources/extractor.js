@@ -686,6 +686,7 @@
       }
       if (t === 'dl') { definitionBlock(el, out, ctx); return; }
       if (t === 'hr') { ctx.addBlock(out, { type: 'divider' }); return; }
+      if (t === 'iframe' && isAdFrame(el)) return;
       if (t === 'iframe' || t === 'video' || t === 'audio' || t === 'canvas' || t === 'object' || t === 'embed') {
         portalBlock(el, out, ctx, t === 'iframe' || t === 'object' || t === 'embed' ? 'embed' : 'media', mediaLabel(el, t));
         return;
@@ -865,6 +866,17 @@
       if (!t) return '';
       if (t.length > 80) t = t.slice(0, 77) + '…';
       return ': ' + t;
+    }
+
+    /** Ad frames are dropped like ad slots (F4): by their own label or a known ad host. */
+    var AD_FRAME_LABEL = /(^|[^a-z])(ads?|advert|advertisement|sponsored)([^a-z]|$)/i;
+    var AD_FRAME_HOST = /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adnxs\.com|amazon-adsystem\.com|taboola\.com|outbrain\.com|dianomi\.com|criteo\.com|adsrvr\.org|moatads\.com|pubmatic\.com|rubiconproject\.com|teads\.tv)$/i;
+    function isAdFrame(el) {
+      var label = [attr(el, 'title'), attr(el, 'aria-label'), attr(el, 'name'), el.id].join(' ');
+      if (AD_FRAME_LABEL.test(label) || /(^|[_-])(google_ads|ad_?frame|ad_?iframe)/i.test(label)) return true;
+      var src = attr(el, 'src');
+      if (!src) return false;
+      try { return AD_FRAME_HOST.test(new win.URL(src, doc.baseURI).hostname); } catch (e) { return false; }
     }
 
     function mediaLabel(el, t) {
@@ -1520,22 +1532,35 @@
     function extractVideo() {
       var nodes = jsonLdNodes();
       var vo = null;
+      var videoObjects = 0;
       for (var i = 0; i < nodes.length; i++) {
-        if (hasType(nodes[i], /VideoObject/)) { vo = nodes[i]; break; }
+        if (hasType(nodes[i], /VideoObject/)) { if (!vo) vo = nodes[i]; videoObjects++; }
       }
       var ogType = (metaProperty('og:type') || '').toLowerCase();
+      var ogVideo = metaProperty('og:video:secure_url') || metaProperty('og:video:url') || metaProperty('og:video');
 
-      // Dominant <video>: the largest visible one.
+      // The largest visible <video>, and how many sizable players the page has.
       var videos = doc.querySelectorAll('video');
       var main = null;
       var mainArea = 0;
+      var sizable = 0;
       var viewportArea = Math.max(1, win.innerWidth * win.innerHeight);
       for (var v = 0; v < videos.length; v++) {
         var r = videos[v].getBoundingClientRect();
         var area = r.width * r.height;
+        if (r.width >= 200 && area >= viewportArea * 0.05) sizable++;
         if (area > mainArea && r.width >= 200) { main = videos[v]; mainArea = area; }
       }
-      var dominant = mainArea >= viewportArea * 0.15;
+      var large = mainArea >= viewportArea * 0.15;
+      var nearTop = !!main && main.getBoundingClientRect().top + win.scrollY < win.innerHeight;
+      // The video is the page's subject (F1), not one clip among others on a
+      // homepage: the page says so (og:type video.*), or it publishes exactly
+      // one video and shows one large player near the top.
+      var subjectBy = null;
+      if (/^video/.test(ogType)) subjectBy = 'og-type';
+      else if (large && nearTop && sizable <= 1 && (videoObjects === 1 || ogVideo)) subjectBy = 'player';
+      else if (!main && videoObjects === 1 && ogVideo) subjectBy = 'published';
+      var dominant = !!subjectBy;
 
       // Sources the Reader may play natively.
       var sources = [];
@@ -1557,13 +1582,12 @@
       var embed = null;
       if (vo) embed = safeHTTPS(firstString(vo.embedUrl));
       if (!embed) {
-        var ogVideo = metaProperty('og:video:secure_url') || metaProperty('og:video:url') || metaProperty('og:video');
         var ogVideoType = (metaProperty('og:video:type') || '').toLowerCase();
         if (ogVideo && (ogVideoType === 'text/html' || /\/embed\/|player\./.test(ogVideo))) embed = safeHTTPS(ogVideo);
       }
       if (!embed) embed = safeHTTPS(metaProperty('twitter:player'));
 
-      var hasSignal = !!vo || /^video/.test(ogType) || dominant;
+      var hasSignal = !!vo || dominant || large;
       if (!hasSignal || (!main && !embed && !sources.length)) return null;
 
       var knownDuration = parseDuration(vo && vo.duration) || parseDuration(metaProperty('og:video:duration')) ||
@@ -1601,7 +1625,8 @@
         provider: provider,
         chapters: chapters,
         transcript: domTranscript(),
-        dominant: dominant || /^video/.test(ogType),
+        dominant: dominant,
+        subjectBy: subjectBy,
         ref: main ? refFor(main) : null
       };
     }
@@ -1686,7 +1711,42 @@
     // Classification
     // ---------------------------------------------------------------------------
 
-    function classify(root, ctx, bodyTextChars, video) {
+    /**
+     * Counts "teasers" (headings or paragraphs whose text is almost all one
+     * link: search results, headlines) and "prose" (paragraphs of at least
+     * 120 characters that are mostly not links), anywhere in the body.
+     */
+    function teaserStats(body) {
+      var result = { teasers: 0, prose: 0 };
+      function inlineLengths(inlines, acc) {
+        for (var i = 0; i < inlines.length; i++) {
+          var n = inlines[i];
+          if (n.type === 'link') { acc.text += n.text.length; acc.link += n.text.length; acc.links++; }
+          else if (n.type === 'text' || n.type === 'codeSpan' || n.type === 'keyboard') acc.text += n.text.length;
+          else if (n.inlines) inlineLengths(n.inlines, acc);
+        }
+        return acc;
+      }
+      function visit(blocks, depth) {
+        if (depth > 6) return;
+        for (var i = 0; i < blocks.length; i++) {
+          var b = blocks[i];
+          if (b.type === 'heading' || b.type === 'paragraph') {
+            var acc = inlineLengths(b.inlines, { text: 0, link: 0, links: 0 });
+            if (acc.text >= 15 && acc.links === 1 && acc.link / acc.text >= 0.8) result.teasers++;
+            else if (b.type === 'paragraph' && acc.text >= 120 && acc.link / acc.text < 0.3) result.prose++;
+          } else if (b.type === 'list') {
+            for (var j = 0; j < b.items.length; j++) visit(b.items[j], depth + 1);
+          } else if (b.type === 'quote' || b.type === 'callout') {
+            visit(b.blocks, depth + 1);
+          }
+        }
+      }
+      visit(body, 0);
+      return result;
+    }
+
+    function classify(root, ctx, bodyTextChars, video, body) {
       var signals = [];
       var docScore = 0;
       var appScore = 0;
@@ -1736,17 +1796,28 @@
       }
 
       var kind = 'unknown';
-      // A page whose point is its video: dominant player or og:type video.*.
+      // A page whose point is its video (see extractVideo: og:type video.*, or one published, prominent player).
       if (video && video.dominant) {
-        signals.push('video' + (video.embedUrl ? ':embed' : '') + (video.directSources.length ? ':direct' : '') + (video.chapters.length ? ':chapters' : ''));
+        signals.push('video' + (video.embedUrl ? ':embed' : '') + (video.directSources.length ? ':direct' : '') + (video.chapters.length ? ':chapters' : '') + ':' + video.subjectBy);
         return { kind: 'video', confidence: 0.9, signals: signals };
       }
       if (video) signals.push('video:inline');
+
+      // Results pages and homepages (F2): many headlines or paragraphs that are
+      // just one link, and little prose. Pages with real code (2+ blocks, e.g.
+      // DocC topic pages) stay documents; a results page may show one snippet.
+      var teasers = teaserStats(body);
+      var resultsPattern = teasers.teasers >= 6 && teasers.teasers >= teasers.prose && ctx.stats.code <= 1;
+      if (resultsPattern) signals.push('teasers:' + teasers.teasers + '/' + teasers.prose);
+      // A document needs some real text (F3): challenge and wall pages have headings but no content.
+      var tooShort = bodyTextChars < 500;
+
       if (strongApp && appScore > docScore) kind = 'application';
       else if (sparse && visibleInputs >= 8 && docScore < 2) kind = 'application';
-      else if (docScore >= 2.5 && density < 0.5) kind = 'document';
+      else if (resultsPattern && bodyTextChars > 500) kind = 'listing';
+      else if (docScore >= 2.5 && density < 0.5 && !tooShort) kind = 'document';
       else if (density >= 0.5 && bodyTextChars > 500) { kind = 'listing'; signals.push('link-density:' + density.toFixed(2)); }
-      else if (docScore >= 2.5) kind = 'document';
+      else if (docScore >= 2.5 && !tooShort) kind = 'document';
 
       var diff = Math.abs(appScore - docScore);
       var confidence = Math.max(0.3, Math.min(0.95, 0.4 + diff / 6));
@@ -1886,7 +1957,7 @@
         documentKey: state.documentKey,
         capturedAt: new Date().toISOString(),
         meta: meta,
-        classification: classify(root, ctx, ctx.textChars, video),
+        classification: classify(root, ctx, ctx.textChars, video, body),
         subject: video ? { video: video } : null,
         outline: buildOutline(ctx.headings),
         body: body,

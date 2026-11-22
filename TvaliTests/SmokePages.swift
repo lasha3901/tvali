@@ -17,7 +17,7 @@ import Testing
 import WebKit
 @testable import Tvali
 
-/// Set to "spike" or "popular" locally to run from Xcode; keep `nil` in commits.
+/// Set to "spike", "popular" or "all" locally to run from Xcode; keep `nil` in commits.
 private let localSmokeSet: String? = nil
 private let smokeSet = ProcessInfo.processInfo.environment["TVALI_SMOKE"] ?? localSmokeSet
 
@@ -75,7 +75,11 @@ struct SmokePages {
 
     @Test("Extract every page in the set")
     func run() async throws {
-        let urls = smokeSet == "popular" ? Self.popular : Self.spike
+        let urls = switch smokeSet {
+        case "popular": Self.popular
+        case "all": Self.spike + Self.popular
+        default: Self.spike
+        }
         let loader = SmokeLoader()
         for (index, string) in urls.enumerated() {
             guard let url = URL(string: string) else { continue }
