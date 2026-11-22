@@ -103,7 +103,7 @@ Pages whose main content is a video (YouTube, Vimeo, TED, WWDC, course sites…)
 
 The app keeps a **local-only** log of page visits to support evaluating the spike. Nothing is sent anywhere.
 
-- **Location:** `~/Library/Containers/lashagogsadze.Tvali/Data/Library/Application Support/Tvali/observations.jsonl`. The format is JSON Lines, append-only, and the last line per visit wins.
+- **Location:** `~/Library/Containers/dev.tvali.Tvali/Data/Library/Application Support/Tvali/observations.jsonl`. The format is JSON Lines, append-only, and the last line per visit wins.
 - **Per visit:** date, URL, page type (guessed), whether a lens was opened, whether you returned to the page and why, whether the lens failed, and a note.
 - **Why back?** When you leave the Reader yourself, a small chip asks why. Press **1–4** or click an option. You can ignore it and it disappears on its own.
 - **Lens failed:** **⌘⇧L** marks the lens as failed on the current page. It opens a small panel for an optional note and lets you correct the page type.

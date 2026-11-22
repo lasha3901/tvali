@@ -1,5 +1,7 @@
 # Terminal Browser — Lens Spike Brief
 
+> The app was renamed **Tvali** (2026-11-22). "Terminal Browser (TB)" below means Tvali; the brief text is kept as written.
+
 > Put this file in the root of the Xcode project. It is the single source of context for the AI agent working on this repo.
 > Owner: Lasha Gogsadze. Talk to Lasha in **Georgian**; write code, comments, commit messages and docs in **English**.
 
@@ -226,7 +228,7 @@ Create `docs/TEST-PAGES.md` and use at least these for smoke tests (add more fre
 | 1 | Start with this Lens spike; WCE comes later |
 | 2 | macOS 15+ |
 | 3 | Apache-2.0 |
-| 4 | Working repo names: `terminal-browser`, `wce` |
+| 4 | Repo names: `tvali` (was `terminal-browser`; the app is now named **Tvali**, bundle ID `dev.tvali.Tvali`), `wce` |
 | 5 | Public repo, marked experimental |
 | 6 | Lens images via ephemeral session, no cookies/referrer; failure → Portal |
 | 7 | WCE-in-JavaScriptCore is a later spike, not now |
