@@ -35,6 +35,28 @@ Smoke-test set for the Lens spike. Status columns are filled in as milestones la
 - MDN: Reader → Esc → chip → `2` logs "დიზაინი"; ⌘⇧L + note logs `lensFailed` and the note
 - Google Maps: panning and ⌘R stay one visit, page type "სხვა"; react.dev SPA link → new visit
 
+## Final spike run (2026-11-22)
+
+Automated with `SmokePages` (TvaliTests/SmokePages.swift): each page is loaded in a window-backed WKWebView with a non-persistent store, given 3 s to settle, then extracted and decoded through `PageModelDecoder`.
+
+| # | Page | Kind | Reader offered | Blocks (main types) | Notes |
+|---|---|---|---|---|---|
+| 1 | MDN Fetch API | document 0.95 | yes | 11 H, 20 ¶, 3 tables, 4 dl | |
+| 2 | MDN Array.map | document 0.95 | yes | 19 H, 17 code, 62 ¶ | "Baseline" `<details>` now read (D3a) |
+| 3 | Swift book, Closures | document 0.95 | yes | 13 H, 31 code, 6 callouts | |
+| 4 | Apple SwiftUI View | document 0.95 | yes | 16 H, 309 ¶ | topic lists still many short paragraphs |
+| 5 | react.dev | document 0.95 | yes | 9 H, 9 code, 3 sandbox portals | "Deep Dive" `<details>` now read (D3a) |
+| 6 | Python pathlib | document 0.95 | yes | 22 H, 78 dl, 10 callouts | |
+| 7 | Rust book | document 0.95 | yes | 12 H, 15 code | |
+| 8 | VitePress | document 0.95 | yes | 10 H, 8 code, 4 tab portals | |
+| 9 | GitHub README | document 0.95 | yes | 7 H, 3 code, 1 table | one run caught GitHub's sign-up interstitial; a re-run was clean |
+| 10 | Wikipedia WebKit | document 0.95 | yes | 17 H, 141 ¶ | |
+| 11 | Wikipedia თბილისი | document 0.95 | yes | 39 H, 29 figures, 9 tables | `lang=ka` |
+| 12 | Stack Overflow | document 0.95 | yes | 51 H, 62 code, 517 ¶ | |
+| 13 | Google Maps | application 0.95 | **no** | 2 canvas portals | negative control stays native |
+
+12 of 12 documentation pages offer the Reader, the negative control stays native, and nothing crashed. Extraction took 2–21 ms per page.
+
 ## Known gaps after M3
 
 - Stack Overflow: vote counts, "Share", pager and per-answer metadata appear as short paragraphs.
@@ -42,9 +64,9 @@ Smoke-test set for the Lens spike. Status columns are filled in as milestones la
 - Wikipedia infobox image cells are mostly empty (images inside layout cells are dropped).
 - Live "Reader ↔ native" switching was exercised via keyboard automation; visual check was done on previews, not the live window.
 
-## Popular sites (planned — see `PLAN-CONTENT-KINDS.md`)
+## Popular sites (see `PLAN-CONTENT-KINDS.md`)
 
-Not tested yet. Phase 0 captures a PageModel for each and records what breaks. URLs are examples; any page of the same kind works.
+Phase 0 results are in `PHASE0-FINDINGS.md`. URLs are examples; any page of the same kind works.
 
 | # | Kind | Site | Example URL | What to check |
 |---|---|---|---|---|

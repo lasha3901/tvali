@@ -150,3 +150,7 @@ Findings from the work:
 ### Phase 1b: live window (2026-11-21)
 
 Lasha saw two players: the page's own player and the Reader's embed or native player, so playback restarted on every switch. The Reader now shows the **page's own player** in a window cut out of the live page, with no second player. The earlier tiers remain as fallbacks. Details are in DECISIONS.md.
+
+### Phase 0 result (2026-11-22)
+
+The 30 popular sites were run logged out through `SmokePages`. Video pages are right (5/5). The main problems are an over-eager video kind on homepages, search and results pages offered the Reader, no discussion kind yet, and challenge pages classified as documents. Details and the proposed fixes F1–F4 are in `PHASE0-FINDINGS.md`.

@@ -35,6 +35,8 @@ There are no third-party dependencies.
 
 Run the unit tests with ⌘U.
 
+A network smoke run over the test pages is off by default. Set `localSmokeSet` in `TvaliTests/SmokePages.swift` to `"spike"` (the documentation pages) or `"popular"` (the phase 0 sites), or pass `TEST_RUNNER_TVALI_SMOKE=spike` to `xcodebuild test`. It prints one `SMOKE|` line per page. Results are in [`docs/TEST-PAGES.md`](docs/TEST-PAGES.md) and [`docs/PHASE0-FINDINGS.md`](docs/PHASE0-FINDINGS.md).
+
 ## Using it
 
 - Press **⌘L**, type or paste a URL or a bare domain, and press Return. Anything that does not look like an address becomes a DuckDuckGo search.
