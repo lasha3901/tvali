@@ -132,7 +132,11 @@ final class KeyRouter {
 
         guard let action = action(for: event) else {
             // A sequence prefix ("g" of "gg") is swallowed so the page doesn't see half a command.
-            return !pending.isEmpty
+            if !pending.isEmpty { return true }
+            // Reader showing the page's own player: other keys are the player's shortcuts
+            // (f = full screen, m = mute, c = captions…), so they go to the page.
+            if context == .reader { browser.routeKeyToLivePlayer() }
+            return false
         }
         // Toggles should not machine-gun on key repeat.
         if event.isARepeat, action == .toggleReader || action == .toggleOutline || action == .activate {

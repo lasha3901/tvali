@@ -116,7 +116,7 @@ final class ExtractorBridge: NSObject {
         // The probe code becomes the body of an inner function; its return
         // value is serialized with elements rendered as short tag descriptions.
         let body = """
-        const __value = (function () {
+        const __value = await (async function () {
         \(code)
         })();
         return JSON.stringify(__value === undefined ? null : __value, function (k, v) {

@@ -137,6 +137,16 @@ final class BrowserModel: NSObject {
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.websiteDataStore = .default()
+        // Page-requested full screen (video players' ⛶ button) is off by default in WKWebView.
+        configuration.preferences.isElementFullscreenEnabled = true
+        configuration.allowsAirPlayForMediaPlayback = true
+        // Picture in Picture: macOS has no public switch (the configuration property is
+        // iOS-only) and WKWebView reports no PiP support by default. WebKit's own
+        // preference is set only if WebKit actually has it, so this can't crash.
+        let pipSetter = Selector(("_setAllowsPictureInPictureMediaPlayback:"))
+        if configuration.preferences.responds(to: pipSetter) {
+            configuration.preferences.setValue(true, forKey: "allowsPictureInPictureMediaPlayback")
+        }
 
         var installError: String?
         do {
@@ -414,6 +424,15 @@ final class BrowserModel: NSObject {
                 guard !Task.isCancelled, self.liveHost === container else { return }
                 _ = await self.video.positionLiveWindow(webView: self.webView, in: container, recenter: false)
             }
+        }
+    }
+
+    /// Makes the page (in the live window) the key target, so the key being
+    /// dispatched reaches the original player as a real key press.
+    func routeKeyToLivePlayer() {
+        guard let liveHost, webView.superview === liveHost, !isEditableFocused else { return }
+        if webView.window?.firstResponder !== webView {
+            webView.window?.makeFirstResponder(webView)
         }
     }
 
@@ -919,6 +938,7 @@ final class BrowserModel: NSObject {
         #keyPath(WKWebView.canGoForward),
         #keyPath(WKWebView.isLoading),
         #keyPath(WKWebView.estimatedProgress),
+        "fullscreenState",
     ]
 
     nonisolated override func observeValue(
@@ -933,7 +953,41 @@ final class BrowserModel: NSObject {
         }
     }
 
+    /// Full screen takes the web view out of our hierarchy (WebKit's own window).
+    /// The live window must not fight it: zoom back to 1 while full screen, re-crop after.
+    private var lastFullscreenState: WKWebView.FullscreenState = .notInFullscreen
+
+    private func handleFullscreenChange() {
+        let state = webView.fullscreenState
+        guard state != lastFullscreenState else { return }
+        lastFullscreenState = state
+        log.info("fullscreen: \(String(describing: state.rawValue)) live=\(self.liveHost != nil)")
+        switch state {
+        case .enteringFullscreen, .inFullscreen:
+            livePositionTask?.cancel()
+            if webView.magnification != 1 { webView.setMagnification(1, centeredAt: .zero) }
+        case .notInFullscreen:
+            // WebKit puts the view back where it was; re-crop if that is the live window.
+            if let liveHost, webView.superview === liveHost {
+                webView.frame = CGRect(origin: .zero, size: mainSize)
+                // Let WebKit finish its exit animation and the page settle before measuring.
+                Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard let self, let host = self.liveHost, self.webView.superview === host else { return }
+                    self.liveWindowDidLayout(host)
+                }
+            } else if let mainHost, webView.superview === mainHost {
+                webView.frame = mainHost.bounds
+            }
+        case .exitingFullscreen:
+            break
+        @unknown default:
+            break
+        }
+    }
+
     private func refreshState() {
+        handleFullscreenChange()
         url = webView.url
         title = webView.title ?? ""
         canGoBack = webView.canGoBack
