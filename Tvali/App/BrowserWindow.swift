@@ -92,10 +92,10 @@ struct BrowserWindow: View {
 /// Shown before the first page is loaded.
 private struct StartView: View {
     var body: some View {
-        VStack(spacing: Tokens.Spacing.m) {
-            Text("Tvali")
-                .font(Tokens.Typography.mono(28, weight: .semibold))
-                .foregroundStyle(Tokens.Colors.textSecondary)
+        VStack(spacing: Tokens.Spacing.xl) {
+            TvaliLogo(variant: .full)
+                .frame(width: 150)
+                .opacity(0.92)
             HStack(spacing: Tokens.Spacing.xs) {
                 KeyCap("⌘L")
                 Text("type a URL or domain, then")

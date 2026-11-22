@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="532" height="491" viewBox="-18 -16 532 491" role="img" aria-labelledby="title">
+  <title id="title">Tvali logo (for light backgrounds)</title>
+  <g>
+    <path fill="#171C20" d="M2 143.5 182 1.5Q186-1 186 3V56L71 148l115 92v53q0 4-4 1.5L2 152.5Q-2 148 2 143.5Z"/>
+    <path fill="#171C20" d="M2 143.5 182 1.5Q186-1 186 3V56L71 148l115 92v53q0 4-4 1.5L2 152.5Q-2 148 2 143.5Z" transform="translate(496 0) scale(-1 1)"/>
+    <circle fill="#1FA36F" cx="248" cy="148" r="47"/>
+  </g>
+  <g fill="#171C20" fill-rule="evenodd" aria-label="Tvali">
+    <path d="M73 351h95v19h-37v87h-21v-87H73Z"/>
+    <path d="M166 381h22l23 54 23-54h22l-35 76h-20Z"/>
+    <path d="M268 390q15-11 36-11 35 0 35 32v46h-19v-9q-9 11-28 11-13 0-21-6.5T263 435q0-12 9-18t27-6h20v-1q0-14-17-14-15 0-26 8Zm51 34h-19q-17 0-17 10 0 10 14 10 15 0 22-12Z"/>
+    <path d="M358 348h21v109h-21Z"/>
+    <path d="M400 381h21v76h-21Z"/>
+    <ellipse cx="410.5" cy="358" rx="13" ry="12"/>
+  </g>
+</svg>

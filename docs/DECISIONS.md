@@ -137,3 +137,10 @@ One line each: decision — reason — date.
 - **Full screen (2026-11-21):** `WKPreferences.isElementFullscreenEnabled` is off by default, so players' ⛶ buttons did nothing (native view and Reader). Enabled. WebKit takes the web view into its own full-screen window; the live window pauses its alignment, resets zoom to 1, and re-crops 350 ms after exit. Verified: YouTube `f` in native and in the Reader enters/exits full screen with playback continuing — 2026-11-21
 - **Picture in Picture (2026-11-21):** macOS has no public switch (`allowsPictureInPictureMediaPlayback` is iOS-only) and WKWebView reported `webkitSupportsPresentationMode('picture-in-picture') == false`. We set WebKit's own preference (`_setAllowsPictureInPictureMediaPlayback:`, the one Safari uses) **only if WebKit responds to it**, so a future WebKit without it can't crash us. After that, support reports `true`. PiP still needs a real user action (page button, context menu); a programmatic request is refused ("not triggered by a user activation"), so Tvali has no PiP button of its own — 2026-11-21
 - In the Reader with a live player, keys that aren't in Tvali's key map go to the page (the original player's shortcuts: f full screen, m mute, c captions…), unless a page field has focus — 2026-11-21
+
+## Name and brand (2026-11-22)
+
+- **Name: Tvali** (Georgian "eye"), alone, without a suffix. Lasha's decision on my recommendation; the tagline carries the description ("a lens browser") — 2026-11-22
+- Logo by Lasha: two brackets around a mint eye. The SVGs are in `docs/brand/`; a dark-ink variant was derived (same shapes, `#171C20` ink, deeper mint `#1FA36F`) so the README logo works on GitHub's light theme — 2026-11-22
+- The app icon is an Icon Composer `.icon` (Lasha's), replacing the empty asset-catalog AppIcon — 2026-11-22
+- The start page draws the logo natively from the SVG path data with a tiny path parser (M/L/H/V/Q/T/Z), instead of bundling an image, so it is crisp at any size and takes the style's ink color — 2026-11-22

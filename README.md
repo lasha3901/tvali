@@ -1,4 +1,11 @@
-# Tvali — Terminal Browser (Lens spike)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/Tvali-Logo.svg">
+    <img src="docs/brand/Tvali-Logo-Dark-Ink.svg" alt="Tvali" width="160">
+  </picture>
+</p>
+
+# Tvali — a lens browser (spike)
 
 > **Experimental.** This is a spike, not a product. Expect rough edges.
 
@@ -134,6 +141,19 @@ All of these live in the **Lens** menu:
 | ⌘⇧P | run the clipboard's JavaScript in the extractor world |
 | ⌥⌘⇧S | log lens and focus state |
 | ⌥⌘⇧C | copy the PageModel JSON |
+
+## Brand
+
+The mark is two brackets around an eye: `<•>`. Vector files live in [`docs/brand/`](docs/brand/):
+
+| File | Use |
+|---|---|
+| `Tvali-Mark.svg` | symbol only |
+| `Tvali-Logo.svg` | symbol and wordmark, light ink for dark backgrounds |
+| `Tvali-Logo-Dark-Ink.svg` | the same in dark ink, for light backgrounds |
+| `Tvali-App-Icon.svg` | app icon artwork |
+
+The app draws the logo natively from the same path data (`Tvali/Design/TvaliLogo.swift`), in the active style's colors.
 
 ## License
 
