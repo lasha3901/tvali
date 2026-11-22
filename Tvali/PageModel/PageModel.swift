@@ -182,6 +182,8 @@ nonisolated struct ExtractionStats: Decodable, Sendable {
     let portals: Int
     let callouts: Int
     let figures: Int
+    /// Collapsed regions read without expanding them ("See more", closed `<details>`).
+    let revealed: Int?
 }
 
 // MARK: - Blocks

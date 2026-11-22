@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import Testing
+import WebKit
 @testable import Tvali
 
 @Suite("PageModel decoding")
@@ -540,4 +541,86 @@ struct URLInputTests {
 
 extension Theme: @retroactive CustomTestStringConvertible {
     public var testDescription: String { name }
+}
+
+// MARK: - Extractor in a real web view
+
+/// Runs the bundled extractor.js on fixture HTML in an isolated content world.
+@MainActor
+private enum ExtractorHarness {
+    static func extract(_ html: String) async throws -> [String: Any] {
+        let world = WKContentWorld.world(name: "TvaliTestExtractor")
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1000, height: 800))
+        webView.loadHTMLString(html, baseURL: URL(string: "https://example.com/doc"))
+        for _ in 0..<100 {
+            let ready = try? await webView.callAsyncJavaScript(
+                "return document.readyState === 'complete' && location.href.startsWith('https://example.com');",
+                contentWorld: world)
+            if ready as? Bool == true { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let url = try #require(Bundle.main.url(forResource: "extractor", withExtension: "js"))
+        let source = try String(contentsOf: url, encoding: .utf8)
+        _ = try await webView.evaluateJavaScript(source + "\n;true", in: nil, contentWorld: world)
+        let json = try await webView.callAsyncJavaScript(
+            "return JSON.stringify(window.__tvali._internal.extract());", contentWorld: world)
+        let data = try #require((json as? String)?.data(using: .utf8))
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    /// All text in the body, flattened, for "is this text present" checks.
+    static func bodyText(_ model: [String: Any]) throws -> String {
+        let data = try JSONSerialization.data(withJSONObject: model["body"] ?? [])
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+@Suite("See more (D3a)")
+@MainActor
+struct SeeMoreTests {
+    private func page(_ main: String) -> String {
+        "<!doctype html><html><body><main><h1>Title</h1><p>Intro paragraph with enough words to be content.</p>\(main)</main></body></html>"
+    }
+
+    @Test("A closed <details> is read, not turned into a portal")
+    func closedDetails() async throws {
+        let model = try await ExtractorHarness.extract(page(
+            "<details><summary>Advanced options</summary><p>Hidden body text of the details.</p></details>"))
+        let text = try ExtractorHarness.bodyText(model)
+        #expect(text.contains("Advanced options"))
+        #expect(text.contains("Hidden body text of the details."))
+        #expect(!text.contains("Collapsed section"))
+        let stats = try #require(model["stats"] as? [String: Any])
+        #expect(stats["revealed"] as? Int == 1)
+    }
+
+    @Test("hidden=until-found and regions behind a 'Show more' expander are read")
+    func expanderTargets() async throws {
+        let model = try await ExtractorHarness.extract(page("""
+            <div hidden="until-found"><p>Findable hidden text.</p></div>
+            <button aria-expanded="false" aria-controls="rest">Show more</button>
+            <div id="rest" style="display:none"><p>The rest of the post.</p></div>
+            <button aria-expanded="false" aria-controls="ka">მეტის ნახვა</button>
+            <div id="ka" hidden><p>ქართული გაგრძელება.</p></div>
+            """))
+        let text = try ExtractorHarness.bodyText(model)
+        #expect(text.contains("Findable hidden text."))
+        #expect(text.contains("The rest of the post."))
+        #expect(text.contains("ქართული გაგრძელება."))
+    }
+
+    @Test("Ordinary hidden content stays out: menus, plain display:none, hidden icons inside revealed text")
+    func ordinaryHiddenStaysOut() async throws {
+        let model = try await ExtractorHarness.extract(page("""
+            <button aria-expanded="false" aria-controls="menu">Settings</button>
+            <div id="menu" hidden><p>Menu item text.</p></div>
+            <div style="display:none"><p>Plain hidden text.</p></div>
+            <details><summary>More</summary><p>Shown text.<span style="display:none">Icon label.</span></p></details>
+            """))
+        let text = try ExtractorHarness.bodyText(model)
+        #expect(!text.contains("Menu item text."))
+        #expect(!text.contains("Plain hidden text."))
+        #expect(text.contains("Shown text."))
+        #expect(!text.contains("Icon label."))
+    }
 }

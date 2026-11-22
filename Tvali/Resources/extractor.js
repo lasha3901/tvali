@@ -154,11 +154,58 @@
       return cs.display !== 'none' && cs.visibility !== 'hidden' && (!el.checkVisibility);
     }
 
+    // "See more" content that is already in the DOM, only collapsed: the body of
+    // a closed <details>, `hidden="until-found"` sections, and regions that a
+    // collapsed expander ("Show more", "მეტი") points at with aria-controls.
+    // The extractor reads it without clicking anything (D3a).
+    var EXPANDER_LABEL = /^\W*(show|see|read|view)?\s*(more|all|full|the rest)\b|^\W*expand\b|^\W*(…|\.\.\.)\s*more|მეტ|სრულად|ვრცლად|გაშალ|ещё|еще|подробнее|показать/i;
+    var revealRoots = null;
+
+    /** Regions behind collapsed expanders, found once per extraction. */
+    function findExpanderTargets() {
+      var roots = new Set();
+      var controls = doc.querySelectorAll('[aria-expanded="false"][aria-controls]');
+      for (var i = 0; i < controls.length && i < 500; i++) {
+        var c = controls[i];
+        var label = collapseSpace(attr(c, 'aria-label') || c.textContent || '').trim();
+        if (!label || label.length > 40 || !EXPANDER_LABEL.test(label)) continue;
+        var ids = (attr(c, 'aria-controls') || '').split(/\s+/);
+        for (var j = 0; j < ids.length; j++) {
+          var target = ids[j] ? doc.getElementById(ids[j]) : null;
+          if (target && !target.contains(c)) roots.add(target);
+        }
+      }
+      return roots;
+    }
+
+    function isRevealRoot(el) {
+      if (attr(el, 'hidden') === 'until-found') return true;
+      if (tag(el) === 'details' && !el.open) return true;
+      return !!(revealRoots && revealRoots.has(el));
+    }
+
+    /**
+     * True when `el` is hidden only because a collapsed reveal root above it
+     * hides it: every element up to that root has a normal computed style.
+     * The summary of a closed <details> is visible anyway, so it never gets here.
+     */
+    function isCollapsedContent(el) {
+      var n = el;
+      for (var guard = 0; n && n.nodeType === 1 && guard < 60; guard++) {
+        if (isRevealRoot(n)) return true;
+        var cs = win.getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        n = n.parentElement;
+      }
+      return false;
+    }
+
     /** Elements that should never contribute content. */
     function isExcluded(el) {
       var t = tag(el);
       if (SKIP_TAGS[t]) return true;
-      if (el.hidden || el.inert) return true;
+      if (el.inert) return true;
+      if (el.hidden && !isRevealRoot(el)) return true;
       if (attr(el, 'aria-hidden') === 'true') return true;
       var role = (attr(el, 'role') || '').toLowerCase();
       if (role === 'navigation' || role === 'banner' || role === 'contentinfo' ||
@@ -175,7 +222,7 @@
       if (t.indexOf('-') !== -1 && NOISE_TAG.test(t)) return true;
       // Language label next to a highlighted <pre> (VitePress `span.lang`, Docusaurus badges).
       if (t === 'span' && /(^|\s)(lang|language-label|code-lang)(\s|$)/.test(hint) && el.parentElement && el.parentElement.querySelector(':scope > pre')) return true;
-      if (!isVisible(el)) return true;
+      if (!isVisible(el) && !isCollapsedContent(el)) return true;
       return false;
     }
 
@@ -337,7 +384,7 @@
       this.links = [];
       this.images = [];
       this.headings = [];
-      this.stats = { paragraphs: 0, headings: 0, code: 0, tables: 0, lists: 0, portals: 0, callouts: 0, figures: 0 };
+      this.stats = { paragraphs: 0, headings: 0, code: 0, tables: 0, lists: 0, portals: 0, callouts: 0, figures: 0, revealed: 0 };
     }
 
     Context.prototype.tick = function () {
@@ -592,6 +639,7 @@
       ctx.tick();
       if (isExcluded(el)) return;
       var t = tag(el);
+      if (t !== 'details' && isRevealRoot(el)) ctx.stats.revealed++;
       var role = (attr(el, 'role') || '').toLowerCase();
 
       if (t === 'br') { buf.push({ type: 'break' }); return; }
@@ -708,23 +756,21 @@
             ctx.addBlock(out, { type: 'paragraph', inlines: [{ type: 'strong', inlines: sInl }] });
           }
         }
-        if (el.open) {
-          var dNodes = childNodesOf(el);
-          var dBuf = [];
-          for (var j = 0; j < dNodes.length; j++) {
-            var dn = dNodes[j];
-            if (dn === summary) continue;
-            if (dn.nodeType === 3) {
-              var dt = collapseSpace(dn.nodeValue || '');
-              if (dt) dBuf.push({ type: 'text', text: dt });
-            } else if (dn.nodeType === 1) {
-              handleElement(dn, out, dBuf, ctx);
-            }
+        // A closed <details> is read like an open one: its body is in the DOM (D3a).
+        if (!el.open) ctx.stats.revealed++;
+        var dNodes = childNodesOf(el);
+        var dBuf = [];
+        for (var j = 0; j < dNodes.length; j++) {
+          var dn = dNodes[j];
+          if (dn === summary) continue;
+          if (dn.nodeType === 3) {
+            var dt = collapseSpace(dn.nodeValue || '');
+            if (dt) dBuf.push({ type: 'text', text: dt });
+          } else if (dn.nodeType === 1) {
+            handleElement(dn, out, dBuf, ctx);
           }
-          flushInlines(dBuf, out, ctx);
-        } else {
-          portalBlock(el, out, ctx, 'interactive', 'Collapsed section' + labelSuffix(summary ? summary.textContent : ''));
         }
+        flushInlines(dBuf, out, ctx);
         return;
       }
 
@@ -1789,6 +1835,7 @@
       if (currentURL !== state.documentURL) newDocument(currentURL);
 
       var ctx = new Context(start);
+      try { revealRoots = findExpanderTargets(); } catch (e) { revealRoots = null; addReason(ctx, 'expanders-failed'); }
       var found = findRoot();
       var root = found.element;
       state.rootElement = root;
@@ -1858,7 +1905,8 @@
           lists: ctx.stats.lists,
           portals: ctx.stats.portals,
           callouts: ctx.stats.callouts,
-          figures: ctx.stats.figures
+          figures: ctx.stats.figures,
+          revealed: ctx.stats.revealed
         }
       };
       return model;

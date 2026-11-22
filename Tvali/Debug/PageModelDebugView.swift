@@ -122,7 +122,7 @@ struct PageModelDebugView: View {
                 row("root", stats.rootTag)
                 row("time", "\(stats.durationMs) ms")
                 row("blocks", "\(stats.blocks)  ·  \(stats.textChars) chars")
-                row("counts", "¶ \(stats.paragraphs)  H \(stats.headings)  code \(stats.code)  table \(stats.tables)  list \(stats.lists)  callout \(stats.callouts)  fig \(stats.figures)  portal \(stats.portals)")
+                row("counts", "¶ \(stats.paragraphs)  H \(stats.headings)  code \(stats.code)  table \(stats.tables)  list \(stats.lists)  callout \(stats.callouts)  fig \(stats.figures)  portal \(stats.portals)  revealed \(stats.revealed ?? 0)")
             }
             row("links", "\(model.resources.links.filter(\.inMain).count) in main  ·  \(model.resources.links.count) total")
             row("images", "\(model.resources.images.filter { !$0.decorative }.count) content  ·  \(model.resources.images.count) total")
