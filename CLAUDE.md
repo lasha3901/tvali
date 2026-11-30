@@ -1,6 +1,8 @@
 # Terminal Browser — Lens Spike Brief
 
 > The app was renamed **Tvali** (2026-11-22). "Terminal Browser (TB)" below means Tvali; the brief text is kept as written.
+>
+> **New session? Read [`docs/STATUS.md`](docs/STATUS.md) next.** The spike in this brief is done. STATUS.md has the current state, open work, Lasha's working preferences and environment gotchas.
 
 > Put this file in the root of the Xcode project. It is the single source of context for the AI agent working on this repo.
 > Owner: Lasha Gogsadze. Talk to Lasha in **Georgian**; write code, comments, commit messages and docs in **English**.
