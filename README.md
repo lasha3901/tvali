@@ -5,20 +5,27 @@
   </picture>
 </p>
 
-# Tvali — a lens browser (spike)
+# Tvali - a lens browser for developers
 
-> **Experimental.** This is a spike, not a product. Expect rough edges.
+**Experimental project.** Tvali is a working prototype for exploring a different approach to web browsing. It is not yet a production-ready browser.
 
-A small, keyboard-first macOS companion browser for developers. It answers one question:
+Tvali is an experimental, open-source, keyboard-first macOS companion browser designed for developers.
 
-> Does a structured, unified, keyboard-driven view of documentation pages add enough value that I reach for it in real work?
+The name Tvali (თვალი) means "eye" in Georgian, reflecting the project's central idea: seeing the same web page through different lenses.
 
-Every page loads in a normal `WKWebView`. Next to it the app builds a **PageModel**, a structured, text-only description of the page. Two **lenses** show that model:
+The project explores a simple question:
 
-- **Reader** is a native, centered reading column with code blocks, tables, callouts and images. Anything it cannot show safely appears as a **Portal** card that jumps to that spot in the live page.
-- **Outline** is a heading tree in a side panel. It follows your reading position in both views.
+> Can a structured, consistent, keyboard-driven view of documentation pages make everyday development work more efficient?
 
-A lens never replaces the page. The live page is always one keystroke away.
+Every web page remains fully interactive in a standard `WKWebView`. Alongside it, Tvali builds a **PageModel**, a structured representation of the page that can be explored through different lenses:
+
+- **Reader** - a native, centered reading experience with code blocks, tables, callouts and images.
+- **Outline** - a hierarchical view of page headings that follows your reading position.
+- **Portals** - direct access to elements that cannot be safely displayed within a lens.
+
+A lens never replaces the original page. The live page is always one keystroke away.
+
+**Website:** [tvali.lashasoft.com](https://tvali.lashasoft.com)
 
 ## Requirements
 
@@ -40,23 +47,23 @@ A network smoke run over the test pages is off by default. Set `localSmokeSet` i
 ## Using it
 
 - Press **⌘L**, type or paste a URL or a bare domain, and press Return. Anything that does not look like an address becomes a DuckDuckGo search.
-- Every page opens in the **native view**. On documentation pages a small **Reader ⌘⇧R** hint appears in the bottom-right corner.
+- Every website initially opens in the **live page** view. On documentation pages a small **Reader ⌘⇧R** hint appears in the bottom-right corner.
 - Press **r** or **⌘⇧R** to switch between Reader and the live page. **Esc** also leaves the Reader.
 - Press **o** or **⌘⇧O** to open the Outline. Use **j/k** to move, **h/l** to fold, and **Return** to jump.
 
 ### Keyboard
 
-| Key | Native view | Reader | Outline (focused) |
+| Key | Live page | Reader | Outline (focused) |
 |---|---|---|---|
 | `j` / `k` | scroll a line | scroll a line | next / previous section |
 | `d` / `u` | half page | half page | ±8 sections |
 | `gg` / `G` | top / bottom | top / bottom | first / last section |
-| `r` | open Reader | back to page | toggle Reader |
+| `r` | open Reader | back to live page | toggle Reader |
 | `o` | toggle Outline | toggle Outline | close Outline |
-| `h` / `l` | — | — | collapse / expand |
-| `Return` | — | — | jump to section |
+| `h` / `l` | - | - | collapse / expand |
+| `Return` | - | - | jump to section |
 | `Tab` | focus Outline if open | focus Outline if open | back to content |
-| `Esc` | — | back to page | back to content |
+| `Esc` | - | back to live page | back to content |
 | `1`–`4` | answer the "why back?" chip | | |
 
 Menu shortcuts:
@@ -92,28 +99,38 @@ Reader code blocks are **syntax-highlighted** in the Reader style's own palette.
 
 ## Video pages
 
-Pages whose main content is a video (YouTube, Vimeo, TED, WWDC, course sites…) open in the Reader with:
+On video-focused websites such as YouTube, Vimeo, TED, WWDC and online course platforms, Reader provides:
 
-- the **page's own player**, cut out of the live page. It is the same player, so playback doesn't stop when you switch between Reader and page, and its controls, quality and subtitles are the site's. When the page has no visible player, Tvali falls back to the native player for a direct stream, then to the site's embedded player, then to its own control bar;
-- title, channel, date and duration;
-- **chapters**, also listed in the Outline (press **Return** to jump);
-- the full description and the transcript, when the page has one.
+- The original website's video player, preserving its playback state, controls, quality settings and subtitles. Playback continues uninterrupted when switching between Reader and the live page.
+- Alternative playback options when the original player is unavailable: native playback of direct streams, an embedded player or Tvali's own playback controls.
+- Video metadata, including title, channel, publication date and duration.
+- Chapters integrated into the Outline for quick navigation.
+- Video descriptions and transcripts, when available.
 
-**Space** plays and pauses. The page's own video pauses when the Reader opens.
+Press `Space` to toggle playback.
 
 ## Observation log
 
-The app keeps a **local-only** log of page visits to support evaluating the spike. Nothing is sent anywhere.
+Tvali includes a local observation log to help evaluate the usefulness of its lenses during everyday browsing.
+
+Observation data is stored locally on your Mac. Tvali does not transmit this log or collect remote telemetry. Normal website and resource requests remain part of the browsing experience.
 
 - **Location:** `~/Library/Containers/dev.tvali.Tvali/Data/Library/Application Support/Tvali/observations.jsonl`. The format is JSON Lines, append-only, and the last line per visit wins.
 - **Per visit:** date, URL, page type (guessed), whether a lens was opened, whether you returned to the page and why, whether the lens failed, and a note.
 - **Why back?** When you leave the Reader yourself, a small chip asks why. Press **1–4** or click an option. You can ignore it and it disappears on its own.
 - **Lens failed:** **⌘⇧L** marks the lens as failed on the current page. It opens a small panel for an optional note and lets you correct the page type.
-- **Export:** **File › Export Observations as CSV…** (⌥⌘E) writes UTF-8 CSV whose columns match the tracking sheet:
+- **Export:** **File › Export Observations as CSV…** (⌥⌘E) writes a UTF-8 CSV whose columns match the tracking sheet. The header labels in the file are in Georgian; in order, the columns are:
 
-  ```
-  თარიღი, URL, გვერდის ტიპი, გახსნა TB-ში, დაბრუნდა native-ზე, დაბრუნების მიზეზი, lens ჩავარდა, შენიშვნა
-  ```
+  | # | Column |
+  |---|---|
+  | 1 | date |
+  | 2 | URL |
+  | 3 | page type |
+  | 4 | opened in Tvali (lens) |
+  | 5 | returned to the live page |
+  | 6 | reason for returning |
+  | 7 | lens failed |
+  | 8 | note |
 
 ## How it works
 
@@ -156,6 +173,16 @@ The mark is two brackets around an eye: `<•>`. Vector files live in [`docs/bra
 | `Tvali-App-Icon.svg` | app icon artwork |
 
 The app draws the logo natively from the same path data (`Tvali/Design/TvaliLogo.swift`), in the active style's colors.
+
+## Contributing
+
+Feedback, bug reports, ideas and contributions are welcome.
+
+Tvali is still an experimental project. Its architecture and features may evolve as the concept is explored further.
+
+If you encounter a problem or have an idea for improving the browsing experience, please open a [GitHub issue](https://github.com/lasha3901/tvali/issues).
+
+For significant changes, consider opening an issue before submitting a pull request so the proposed approach can be discussed.
 
 ## License
 
